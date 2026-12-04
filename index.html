@@ -43,6 +43,9 @@ button:disabled{opacity:.45}
     <label class="foto" id="fotoKnapp">Ta eller velg vinnerbilde<input type="file" id="bilde" accept="image/*"></label>
     <label for="navn">Vinnerne</label>
     <input id="navn" maxlength="40" placeholder="Jan & Atle" required>
+    <label for="ig">Instagram-brukere (valgfritt)</label>
+    <input id="ig" maxlength="80" placeholder="@jan @atle" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <p class="hint">Blir tagget i storyen. Hopp over hvis du ikke vet.</p>
     <div class="row">
       <div><label for="dag">Dag</label>
         <select id="dag"><option>Mandag</option><option>Tirsdag</option><option>Onsdag</option><option>Torsdag</option><option>Fredag</option><option>Lørdag</option><option>Søndag</option></select></div>
@@ -79,6 +82,9 @@ function spaced(text, x, y, spacing, align) {
 }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
 
+function handles() {
+  return [...new Set(($('ig').value.match(/@?[A-Za-z0-9._]{1,30}/g) || []).map(h => h.replace(/^@/, '').toLowerCase()))].slice(0, 4);
+}
 function tegn() {
   const W = 1080, H = 1920, PH = 1560;
   ctx.fillStyle = '#1D1829'; ctx.fillRect(0, 0, W, H);
@@ -114,6 +120,11 @@ function tegn() {
   ctx.fillStyle = '#fff'; ctx.fillText(navn, 76, 1322 + fs * 0.98);
   const niva = $('niva').value;
   let y = 1322 + fs * 0.98 + 44;
+  const hs = handles();
+  if (hs.length) {
+    ctx.font = '700 34px Saira'; ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.fillText(hs.map(h => '@' + h).join('  '), 80, y + 22); y += 64;
+  }
   if (niva) {
     const t = niva === 'Alle' ? 'ALLE NIVÅER' : `NIVÅ ${niva}`;
     ctx.font = '800 30px Saira';
@@ -122,7 +133,7 @@ function tegn() {
     ctx.fillStyle = '#111'; ctx.textBaseline = 'middle'; spaced(t, 103, y + 32, 2);
   }
   ctx.textBaseline = 'alphabetic'; ctx.font = '600 34px Saira'; ctx.fillStyle = 'rgba(255,255,255,.7)';
-  ctx.fillText('Blir det deg neste gang?', 80, H - 250);
+  ctx.fillText('Blir det deg neste gang?', 80, H - 170);
 }
 
 function klar() { $('send').disabled = !(foto && $('navn').value.trim() && $('tid').value && $('kode').value); }
@@ -135,7 +146,7 @@ $('bilde').addEventListener('change', e => {
   img.onerror = () => melding('Fikk ikke åpnet bildet. Prøv et annet.', 'err');
   img.src = URL.createObjectURL(fil);
 });
-['navn','dag','tid','niva','kode'].forEach(id => $(id).addEventListener('input', oppdater));
+['navn','ig','dag','tid','niva','kode'].forEach(id => $(id).addEventListener('input', oppdater));
 
 function melding(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (k || ''); }
 
@@ -151,6 +162,7 @@ $('f').addEventListener('submit', async e => {
   fd.append('dag', $('dag').value);
   fd.append('tid', $('tid').value);
   fd.append('niva', $('niva').value);
+  fd.append('ig', handles().join(','));
   fd.append('bilde', blob, 'vinner.jpg');
   try {
     const r = await fetch(API, { method: 'POST', body: fd });
