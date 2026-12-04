@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Vinnerbilde – Interpadel Oslo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,600;0,700;0,800;1,800;1,900&display=block" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--lime:#C2FF00;--bg:#1D1829;--card:#272037;--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.65)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:#fff;font-family:Saira,system-ui,sans-serif;min-height:100vh;padding:20px 16px 48px}
+main{max-width:520px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.top img{width:150px}
+.pill{background:var(--lime);color:#111;font-weight:800;font-size:13px;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 12px 4px}
+h1{font-weight:900;font-style:italic;text-transform:uppercase;font-size:34px;line-height:1;margin-bottom:6px}
+p.lead{color:var(--dim);font-weight:600;margin-bottom:20px}
+label{display:block;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:16px 0 6px}
+input,select{width:100%;font:inherit;font-size:17px;font-weight:600;color:#fff;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;appearance:none}
+input:focus,select:focus{outline:none;border-color:var(--lime)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.foto{display:flex;align-items:center;justify-content:center;gap:10px;border:2px dashed rgba(194,255,0,.6);border-radius:14px;padding:22px;font-weight:800;color:var(--lime);text-transform:uppercase;letter-spacing:.06em;cursor:pointer;text-align:center}
+.foto input{display:none}
+.prev{margin-top:22px;display:none}
+.prev canvas{width:100%;border-radius:14px;display:block;border:2px solid var(--line)}
+button{width:100%;margin-top:22px;font:inherit;font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.04em;background:var(--lime);color:#111;border:0;border-radius:12px;padding:15px}
+button:disabled{opacity:.45}
+.msg{margin-top:16px;font-weight:700;min-height:1.4em}
+.msg.ok{color:var(--lime)}.msg.err{color:#ff8a7a}
+.hint{color:var(--dim);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><img src="logo.svg" alt="Interpadel"><span class="pill">Vinnerbane</span></div>
+  <h1>Legg ut vinnerne</h1>
+  <p class="lead">Bildet blir en story på Interpadel Oslo med en gang du trykker «Legg ut».</p>
+
+  <form id="f" autocomplete="off">
+    <label class="foto" id="fotoKnapp">Ta eller velg vinnerbilde<input type="file" id="bilde" accept="image/*"></label>
+    <label for="navn">Vinnerne</label>
+    <input id="navn" maxlength="40" placeholder="Jan & Atle" required>
+    <div class="row">
+      <div><label for="dag">Dag</label>
+        <select id="dag"><option>Mandag</option><option>Tirsdag</option><option>Onsdag</option><option>Torsdag</option><option>Fredag</option><option>Lørdag</option><option>Søndag</option></select></div>
+      <div><label for="tid">Klokka</label><input id="tid" type="time" step="900" value="19:30" required></div>
+    </div>
+    <label for="niva">Nivå</label>
+    <select id="niva"><option value="">Uten nivå</option><option>1–3</option><option>2–4</option><option>3–5</option><option>4–6</option><option>5–7</option><option>6–8</option><option>7–9</option><option>8–10</option><option>Alle</option></select>
+    <label for="kode">Ambassadørkode</label>
+    <input id="kode" type="password" autocomplete="current-password" required>
+    <p class="hint">Koden huskes på denne mobilen.</p>
+
+    <div class="prev" id="prev"><label>Slik blir storyen</label><canvas id="c" width="1080" height="1920"></canvas></div>
+    <button id="send" type="submit" disabled>Legg ut</button>
+    <div class="msg" id="msg" role="status"></div>
+  </form>
+</main>
+<script>
+const API = 'https://rgianictjkrvdxmdkuru.supabase.co/functions/v1/vinner';
+const $ = id => document.getElementById(id);
+const c = $('c'), ctx = c.getContext('2d');
+let foto = null, logo = null;
+const DAGER = ['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'];
+$('dag').value = DAGER[new Date().getDay()];
+try { $('kode').value = localStorage.getItem('vinnerKode') || ''; } catch {}
+
+function spaced(text, x, y, spacing, align) {
+  // Tegner tekst med bokstavavstand (canvas sin letterSpacing virker ikke i alle mobiler).
+  const chars = [...text];
+  const w = chars.reduce((s, ch) => s + ctx.measureText(ch).width + spacing, -spacing);
+  let cx = align === 'right' ? x - w : x;
+  ctx.textAlign = 'left';
+  for (const ch of chars) { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + spacing; }
+  return w;
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+
+function tegn() {
+  const W = 1080, H = 1920, PH = 1560;
+  ctx.fillStyle = '#1D1829'; ctx.fillRect(0, 0, W, H);
+  if (foto) {
+    const s = Math.max(W / foto.width, PH / foto.height);
+    const w = foto.width * s, h = foto.height * s;
+    ctx.drawImage(foto, (W - w) / 2, (PH - h) * 0.3, w, h);
+  }
+  let g = ctx.createLinearGradient(0, 0, 0, 420);
+  g.addColorStop(0, 'rgba(29,24,41,.9)'); g.addColorStop(1, 'rgba(29,24,41,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 420);
+  g = ctx.createLinearGradient(0, 1060, 0, 1560);
+  g.addColorStop(0, 'rgba(29,24,41,0)'); g.addColorStop(0.92, '#1D1829');
+  ctx.fillStyle = g; ctx.fillRect(0, 1060, W, 500);
+  ctx.fillStyle = '#1D1829'; ctx.fillRect(0, 1559, W, H - 1559);
+  if (logo) ctx.drawImage(logo, 80, 200, 280, 280 * 168 / 1273);
+  // Lapp «Vinnerbane» oppe til høyre
+  ctx.font = '800 30px Saira'; ctx.textBaseline = 'middle';
+  const pw = [...'VINNERBANE'].reduce((s, ch) => s + ctx.measureText(ch).width + 3, -3) + 56;
+  ctx.fillStyle = '#C2FF00'; rr(W - 80 - pw, 200, pw, 64, 32);
+  ctx.fillStyle = '#111'; spaced('VINNERBANE', W - 80 - 28, 233, 3, 'right');
+  // Dag og tid
+  const dag = $('dag').value.toUpperCase(), tid = $('tid').value || '';
+  ctx.fillStyle = '#C2FF00'; ctx.fillRect(80, 1218, 48, 4);
+  ctx.font = '700 36px Saira'; spaced(`${dag} · ${tid}`, 146, 1220, 5);
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = 'italic 900 76px Saira'; ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.fillText('GRATULERER', 80, 1322);
+  // Navn: krymper til det passer
+  const navn = ($('navn').value.trim() || 'Navn & navn').toUpperCase();
+  let fs = 140; ctx.font = `italic 900 ${fs}px Saira`;
+  while (ctx.measureText(navn).width > 920 && fs > 64) { fs -= 4; ctx.font = `italic 900 ${fs}px Saira`; }
+  ctx.fillStyle = '#fff'; ctx.fillText(navn, 76, 1322 + fs * 0.98);
+  const niva = $('niva').value;
+  let y = 1322 + fs * 0.98 + 44;
+  if (niva) {
+    const t = niva === 'Alle' ? 'ALLE NIVÅER' : `NIVÅ ${niva}`;
+    ctx.font = '800 30px Saira';
+    const tw = [...t].reduce((s, ch) => s + ctx.measureText(ch).width + 2, -2) + 46;
+    ctx.fillStyle = '#C2FF00'; rr(80, y, tw, 62, 10);
+    ctx.fillStyle = '#111'; ctx.textBaseline = 'middle'; spaced(t, 103, y + 32, 2);
+  }
+  ctx.textBaseline = 'alphabetic'; ctx.font = '600 34px Saira'; ctx.fillStyle = 'rgba(255,255,255,.7)';
+  ctx.fillText('Blir det deg neste gang?', 80, H - 250);
+}
+
+function klar() { $('send').disabled = !(foto && $('navn').value.trim() && $('tid').value && $('kode').value); }
+function oppdater() { if (foto) tegn(); klar(); }
+
+$('bilde').addEventListener('change', e => {
+  const fil = e.target.files[0]; if (!fil) return;
+  const img = new Image();
+  img.onload = () => { foto = img; $('prev').style.display = 'block'; $('fotoKnapp').firstChild.textContent = 'Bytt bilde'; oppdater(); };
+  img.onerror = () => melding('Fikk ikke åpnet bildet. Prøv et annet.', 'err');
+  img.src = URL.createObjectURL(fil);
+});
+['navn','dag','tid','niva','kode'].forEach(id => $(id).addEventListener('input', oppdater));
+
+function melding(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (k || ''); }
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); if ($('send').disabled) return;
+  tegn();
+  $('send').disabled = true; melding('Legger ut …');
+  try { localStorage.setItem('vinnerKode', $('kode').value); } catch {}
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  const fd = new FormData();
+  fd.append('kode', $('kode').value);
+  fd.append('navn', $('navn').value.trim());
+  fd.append('dag', $('dag').value);
+  fd.append('tid', $('tid').value);
+  fd.append('niva', $('niva').value);
+  fd.append('bilde', blob, 'vinner.jpg');
+  try {
+    const r = await fetch(API, { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 403) { melding('Feil ambassadørkode.', 'err'); $('send').disabled = false; return; }
+    if (!r.ok) throw new Error(j.feil || r.status);
+    melding(j.publisert ? 'Lagt ut! Storyen ligger på Interpadel Oslo om et par minutter.' : 'Mottatt! Storyen legges ut så snart som mulig.', 'ok');
+  } catch (err) {
+    melding('Noe gikk galt (' + err.message + '). Prøv igjen om litt.', 'err'); $('send').disabled = false;
+  }
+});
+
+(async () => {
+  logo = new Image(); logo.src = 'logo.svg';
+  await Promise.all([new Promise(r => { logo.onload = r; logo.onerror = r; }),
+    document.fonts.load('italic 900 100px Saira'), document.fonts.load('800 30px Saira'),
+    document.fonts.load('700 36px Saira'), document.fonts.load('600 34px Saira')]).catch(() => {});
+  oppdater();
+})();
+</script>
+</body>
+</html>
