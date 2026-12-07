@@ -41,23 +41,23 @@ button:disabled{opacity:.45}
 
   <form id="f" autocomplete="off">
     <label class="foto" id="fotoKnapp">Ta eller velg vinnerbilde<input type="file" id="bilde" accept="image/*"></label>
-    <p class="hint" style="margin-top:16px">Skriv navnene slik spillerne står på bildet.</p>
+    <p class="hint" style="margin-top:16px">Navn og Instagram er valgfritt. Skriv navnene slik spillerne står på bildet, eller hopp over.</p>
     <div class="row">
-      <div><label for="navnV">Til venstre</label><input id="navnV" maxlength="18" placeholder="Jan" required></div>
-      <div><label for="navnH">Til høyre</label><input id="navnH" maxlength="18" placeholder="Atle"></div>
+      <div><label for="navnV">Til venstre</label><input id="navnV" maxlength="18" placeholder="Valgfritt"></div>
+      <div><label for="navnH">Til høyre</label><input id="navnH" maxlength="18" placeholder="Valgfritt"></div>
     </div>
     <div class="row">
-      <div><label for="igV">Instagram</label><input id="igV" maxlength="31" placeholder="@jan" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
-      <div><label for="igH">Instagram</label><input id="igH" maxlength="31" placeholder="@atle" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+      <div><label for="igV">Instagram</label><input id="igV" maxlength="31" placeholder="@valgfritt" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+      <div><label for="igH">Instagram</label><input id="igH" maxlength="31" placeholder="@valgfritt" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
     </div>
-    <p class="hint">Instagram er valgfritt. Navnene blir tagget i storyen. Hopp over hvis du ikke vet.</p>
+    <p class="hint">De som har Instagram blir tagget i storyen. Står feltene tomme, blir de bare utelatt fra bildet.</p>
     <div class="row">
       <div><label for="dag">Dag</label>
         <select id="dag"><option>Mandag</option><option>Tirsdag</option><option>Onsdag</option><option>Torsdag</option><option>Fredag</option><option>Lørdag</option><option>Søndag</option></select></div>
       <div><label for="tid">Klokka</label><input id="tid" type="time" step="900" value="19:30" required></div>
     </div>
     <label for="niva">Nivå</label>
-    <select id="niva"><option value="">Uten nivå</option><option>1–3</option><option>2–4</option><option>3–5</option><option>4–6</option><option>5–7</option><option>6–8</option><option>7–9</option><option>8–10</option><option>Alle</option></select>
+    <select id="niva" required><option value="" disabled selected>Velg nivå</option><option>1–3</option><option>2–4</option><option>3–5</option><option>4–6</option><option>5–7</option><option>6–8</option><option>7–9</option><option>8–10</option><option>Alle</option></select>
     <label for="kode">Ambassadørkode</label>
     <input id="kode" type="password" autocomplete="current-password" required>
     <p class="hint">Koden huskes på denne mobilen.</p>
@@ -120,8 +120,8 @@ function tegn() {
   ctx.textBaseline = 'alphabetic';
   ctx.font = 'italic 900 76px Saira'; ctx.fillStyle = 'rgba(255,255,255,.85)';
   ctx.fillText('GRATULERER', 80, 1322);
-  // Navn: krymper til det passer
-  const navnTekst = (navn() || 'Navn & navn').toUpperCase();
+  // Navn er valgfritt: uten navn blir det bare «Gratulerer til vinnerne!», ingen plassholder.
+  const navnTekst = (navn() || 'Til vinnerne!').toUpperCase();
   let fs = 140; ctx.font = `italic 900 ${fs}px Saira`;
   while (ctx.measureText(navnTekst).width > 920 && fs > 64) { fs -= 4; ctx.font = `italic 900 ${fs}px Saira`; }
   ctx.fillStyle = '#fff'; ctx.fillText(navnTekst, 76, 1322 + fs * 0.98);
@@ -143,7 +143,7 @@ function tegn() {
   ctx.fillText('Blir det deg neste gang?', 80, H - 170);
 }
 
-function klar() { $('send').disabled = !(foto && navn() && $('tid').value && $('kode').value); }
+function klar() { $('send').disabled = !(foto && $('dag').value && $('tid').value && $('niva').value && $('kode').value); }
 function oppdater() { if (foto) tegn(); klar(); }
 
 $('bilde').addEventListener('change', e => {
