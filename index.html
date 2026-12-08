@@ -5,13 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Vinnerbilde – Interpadel Oslo</title>
+<meta name="theme-color" content="#1D1829">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vinnerbilde">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,600;0,700;0,800;1,800;1,900&display=block" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--lime:#C2FF00;--bg:#1D1829;--card:#272037;--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.65)}
+:root{color-scheme:dark;--lime:#C2FF00;--bg:#1D1829;--card:#272037;--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.65);--red:#ff8a7a}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:#fff;font-family:Saira,system-ui,sans-serif;min-height:100vh;padding:20px 16px 48px}
+body{background:var(--bg);color:#fff;font-family:Saira,system-ui,sans-serif;min-height:100vh;padding:calc(env(safe-area-inset-top) + 20px) 16px 48px}
 main{max-width:520px;margin:0 auto}
 .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .top img{width:150px}
@@ -28,33 +36,50 @@ input:focus,select:focus{outline:none;border-color:var(--lime)}
 .foto .mini{display:none;width:54px;aspect-ratio:9/16;object-fit:cover;border-radius:8px;flex:none}
 .foto.valgt .mini{display:block}
 .foto small{display:block;color:var(--dim);font-size:13px;text-transform:none;letter-spacing:0;font-weight:600}
+.okter{display:none;margin-top:16px}
+.okter .liste{display:flex;flex-wrap:wrap;gap:8px}
+.okter button{width:auto;margin:0;font-size:15px;letter-spacing:0;text-transform:none;padding:8px 12px;border-radius:999px;background:var(--card);color:#fff;border:2px solid var(--line)}
+.okter button.valgt{background:var(--lime);color:#111;border-color:var(--lime)}
 .toast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);z-index:9;display:none;align-items:center;gap:12px;background:var(--lime);color:#111;border-radius:14px;padding:10px 14px;font-weight:800;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:520px;margin:0 auto}
 .toast img{width:40px;aspect-ratio:9/16;object-fit:cover;border-radius:6px}
+.toast small{display:block;font-weight:600;font-size:13px}
 .toast.vis{display:flex;animation:inn .35s ease-out}
 @keyframes inn{from{transform:translateY(-120%)}to{transform:none}}
 .prev{margin-top:22px;display:none}
-.prev canvas{width:100%;border-radius:14px;display:block;border:2px solid var(--line)}
-button{width:100%;margin-top:22px;font:inherit;font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.04em;background:var(--lime);color:#111;border:0;border-radius:12px;padding:15px}
+.prev canvas{width:100%;border-radius:14px;display:block;border:2px solid var(--line);touch-action:none;cursor:grab}
+.verktoy{display:flex;align-items:center;gap:12px;margin-top:10px}
+.verktoy input[type=range]{flex:1;padding:0;border:0;background:transparent;accent-color:var(--lime);appearance:auto;height:28px}
+.verktoy button{width:auto;margin:0;font-size:13px;padding:8px 12px;background:transparent;color:var(--lime);border:2px solid var(--lime)}
+button{width:100%;margin-top:22px;font:inherit;font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.04em;background:var(--lime);color:#111;border:0;border-radius:12px;padding:15px;cursor:pointer}
 button:disabled{opacity:.45}
 .msg{margin-top:16px;font-weight:700;min-height:1.4em}
-.msg.ok{color:var(--lime)}.msg.err{color:#ff8a7a}
+.msg.ok{color:var(--lime)}.msg.err{color:var(--red)}
 .hint{color:var(--dim);font-size:13px;margin-top:6px}
 .ferdig{display:none;margin-top:18px;background:var(--card);border:2px solid var(--lime);border-radius:16px;padding:16px;gap:16px;align-items:center}
+.ferdig.angret{border-color:var(--red)}
 .ferdig img{width:96px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none}
 .ferdig b{display:block;color:var(--lime);font-size:20px;font-weight:800;text-transform:uppercase;margin-bottom:4px}
+.ferdig.angret b{color:var(--red)}
 .ferdig p{color:var(--dim);font-weight:600;font-size:15px}
 .ferdig button{margin-top:12px;font-size:15px;padding:10px;background:transparent;color:var(--lime);border:2px solid var(--lime)}
+.ferdig button.angre{color:var(--red);border-color:var(--red)}
+.installer{display:none;margin-top:28px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;color:var(--dim);font-size:14px;font-weight:600}
+.installer button{margin-top:10px;font-size:14px;padding:10px}
 </style>
 </head>
 <body>
-<div class="toast" id="toast" role="status"><img id="toastBilde" alt=""><span id="toastTekst">Lagt ut ✓</span></div>
+<div class="toast" id="toast" role="status"><img id="toastBilde" alt=""><span><span id="toastTekst">Lastet opp ✓</span><small id="toastUnder"></small></span></div>
 <main>
   <div class="top"><img src="logo.svg" alt="Interpadel"><span class="pill">Vinnerbane</span></div>
   <h1>Legg ut vinnerne</h1>
-  <p class="lead">Bildet blir en story på Interpadel Oslo med en gang du trykker «Legg ut».</p>
+  <p class="lead">Bildet blir en story på Interpadel Oslo 2 minutter etter at du trykker «Legg ut». Til da kan du angre.</p>
 
   <form id="f" autocomplete="off">
     <label class="foto" id="fotoKnapp"><img class="mini" id="fotoMini" alt=""><span><span id="fotoTekst">Ta eller velg vinnerbilde</span><small id="fotoUnder"></small></span><input type="file" id="bilde" accept="image/*"></label>
+
+    <div class="okter" id="okter"><label>Dagens vinnerbaner</label><div class="liste" id="okterListe"></div>
+      <p class="hint">Trykk på økta for å fylle ut dag, tid og nivå.</p></div>
+
     <p class="hint" style="margin-top:16px">Navn og Instagram er valgfritt. Skriv navnene slik spillerne står på bildet, eller hopp over.</p>
     <div class="row">
       <div><label for="navnV">Til venstre</label><input id="navnV" maxlength="18" placeholder="Valgfritt"></div>
@@ -76,20 +101,28 @@ button:disabled{opacity:.45}
     <input id="kode" type="password" autocomplete="current-password" required>
     <p class="hint">Koden huskes på denne mobilen.</p>
 
-    <div class="prev" id="prev"><label>Slik blir storyen</label><canvas id="c" width="1080" height="1920"></canvas></div>
+    <div class="prev" id="prev"><label>Slik blir storyen</label><canvas id="c" width="1080" height="1920"></canvas>
+      <div class="verktoy"><input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="Zoom"><button type="button" id="auto">Automatisk</button></div>
+      <p class="hint" id="utsnittHint">Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.</p></div>
     <button id="send" type="submit" disabled>Legg ut</button>
     <div class="msg" id="msg" role="status"></div>
   </form>
   <div class="ferdig" id="ferdig" role="status">
     <img id="tommel" alt="Bildet som ble lastet opp">
-    <div><b id="ferdigTittel">Lastet opp ✓</b><p id="ferdigTekst"></p><button type="button" id="nytt">Legg ut et nytt bilde</button></div>
+    <div><b id="ferdigTittel">Lastet opp ✓</b><p id="ferdigTekst"></p>
+      <button type="button" class="angre" id="angre">Angre</button>
+      <button type="button" id="nytt">Legg ut et nytt bilde</button></div>
   </div>
+  <div class="installer" id="installer"><span id="installerTekst"></span><button type="button" id="installerKnapp" hidden>Legg til på hjemskjermen</button></div>
 </main>
 <script>
 const API = 'https://rgianictjkrvdxmdkuru.supabase.co/functions/v1/vinner';
 const $ = id => document.getElementById(id);
 const c = $('c'), ctx = c.getContext('2d');
-let foto = null, logo = null;
+const W = 1080, H = 1920, PH = 1560;
+let foto = null, logo = null, likevel = false, siste = null, nedtelling = null, flyttet = false;
+// Utsnitt: z = zoom (1 = fyller flaten), cx/cy = midten av utsnittet i bildet (0–1).
+let utsnitt = { z: 1, cx: 0.5, cy: 0.5 }, autoUtsnitt = null;
 const DAGER = ['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'];
 $('dag').value = DAGER[new Date().getDay()];
 try { $('kode').value = localStorage.getItem('vinnerKode') || ''; } catch {}
@@ -110,14 +143,38 @@ function handles() {
   return ['igV', 'igH'].map(id => ($(id).value.match(/[A-Za-z0-9._]{1,30}/) || [''])[0].toLowerCase());
 }
 function navn() { return [$('navnV').value.trim(), $('navnH').value.trim()].filter(Boolean).join(' & '); }
+
+// ---------- Utsnitt ----------
+function kilde() {
+  // Rektangelet i originalbildet som vises i bildeflaten (W x PH).
+  const iw = foto.naturalWidth, ih = foto.naturalHeight;
+  const s = Math.max(W / iw, PH / ih) * utsnitt.z, vw = W / s, vh = PH / s;
+  const sx = Math.min(Math.max(utsnitt.cx * iw - vw / 2, 0), iw - vw);
+  const sy = Math.min(Math.max(utsnitt.cy * ih - vh / 2, 0), ih - vh);
+  return { sx, sy, vw, vh, s };
+}
+function klem() {
+  // Hold midtpunktet innenfor bildet, så det aldri blir tomme kanter.
+  const { sx, sy, vw, vh } = kilde(), iw = foto.naturalWidth, ih = foto.naturalHeight;
+  utsnitt.cx = (sx + vw / 2) / iw; utsnitt.cy = (sy + vh / 2) / ih;
+}
+function standardUtsnitt() {
+  // Som før: midten på tvers, litt over midten på høyden.
+  const iw = foto.naturalWidth, ih = foto.naturalHeight, s = Math.max(W / iw, PH / ih), vh = PH / s;
+  return { z: 1, cx: 0.5, cy: ((ih - vh) * 0.3 + vh / 2) / ih };
+}
+function utsnittFraAnsikter(ansikter) {
+  // Legg ansiktene midt på tvers og i øvre del av bildeflaten (over teksten), med plass til kroppene under.
+  const iw = foto.naturalWidth, ih = foto.naturalHeight;
+  const x0 = Math.min(...ansikter.map(a => a.x)), x1 = Math.max(...ansikter.map(a => a.x + a.w));
+  const y0 = Math.min(...ansikter.map(a => a.y)), y1 = Math.max(...ansikter.map(a => a.y + a.h));
+  const s = Math.max(W / iw, PH / ih), vh = PH / s;
+  return { z: 1, cx: (x0 + x1) / 2 / iw, cy: ((y0 + y1) / 2 - 0.36 * vh + vh / 2) / ih };
+}
+
 function tegn() {
-  const W = 1080, H = 1920, PH = 1560;
   ctx.fillStyle = '#1D1829'; ctx.fillRect(0, 0, W, H);
-  if (foto) {
-    const s = Math.max(W / foto.width, PH / foto.height);
-    const w = foto.width * s, h = foto.height * s;
-    ctx.drawImage(foto, (W - w) / 2, (PH - h) * 0.3, w, h);
-  }
+  if (foto) { const k = kilde(); ctx.drawImage(foto, k.sx, k.sy, k.vw, k.vh, 0, 0, W, PH); }
   let g = ctx.createLinearGradient(0, 0, 0, 420);
   g.addColorStop(0, 'rgba(29,24,41,.9)'); g.addColorStop(1, 'rgba(29,24,41,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, 420);
@@ -164,21 +221,123 @@ function tegn() {
 function klar() { $('send').disabled = !(foto && $('dag').value && $('tid').value && $('niva').value && $('kode').value); }
 function oppdater() { if (foto) tegn(); klar(); }
 
+// ---------- Ansiktsgjenkjenning (kjører på mobilen, bildet sendes ingen steder) ----------
+let faceapi = null;
+async function lastAnsikt() {
+  if (!faceapi) {
+    faceapi = await import('./ansikt/face-api.esm.js');
+    await faceapi.nets.tinyFaceDetector.loadFromUri('./ansikt');
+  }
+  return faceapi;
+}
+async function finnAnsikter(img) {
+  const fa = await lastAnsikt();
+  // Fliser med overlapp, så små ansikter langt unna også blir funnet. Bildet skaleres ned først for fart.
+  const skala = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const iw = img.naturalWidth * skala, ih = img.naturalHeight * skala;
+  const lite = document.createElement('canvas'); lite.width = iw; lite.height = ih;
+  lite.getContext('2d').drawImage(img, 0, 0, iw, ih);
+  const side = Math.min(iw, ih) / 2, steg = side / 2, N = 416;
+  const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d');
+  const funn = [];
+  for (let y = 0; y + side <= ih + 1; y += steg) for (let x = 0; x + side <= iw + 1; x += steg) {
+    const tx = Math.min(x, iw - side), ty = Math.min(y, ih - side);
+    cx.drawImage(lite, tx, ty, side, side, 0, 0, N, N);
+    const d = await fa.detectAllFaces(cv, new fa.TinyFaceDetectorOptions({ inputSize: N, scoreThreshold: 0.45 }));
+    for (const f of d) funn.push({ x: (tx + f.box.x * side / N) / skala, y: (ty + f.box.y * side / N) / skala, w: f.box.width * side / N / skala, h: f.box.height * side / N / skala, p: f.score });
+  }
+  const ut = [];
+  for (const f of funn.sort((a, b) => b.p - a.p)) if (!ut.some(u => Math.abs(u.x + u.w / 2 - f.x - f.w / 2) < u.w * .6 && Math.abs(u.y + u.h / 2 - f.y - f.h / 2) < u.h * .6)) ut.push(f);
+  return ut;
+}
+
 $('bilde').addEventListener('change', e => {
   const fil = e.target.files[0]; if (!fil) return;
   const img = new Image();
-  img.onload = () => { foto = img; $('prev').style.display = 'block'; $('fotoMini').src = img.src; $('fotoKnapp').classList.add('valgt'); $('fotoTekst').textContent = 'Bilde valgt ✓'; $('fotoUnder').textContent = 'Trykk for å bytte'; oppdater(); };
+  flyttet = false;
+  img.onload = async () => {
+    foto = img; utsnitt = standardUtsnitt(); autoUtsnitt = null; $('zoom').value = 1;
+    $('prev').style.display = 'block'; $('fotoMini').src = img.src; $('fotoKnapp').classList.add('valgt');
+    $('fotoTekst').textContent = 'Bilde valgt ✓'; $('fotoUnder').textContent = 'Trykk for å bytte'; oppdater();
+    $('utsnittHint').textContent = 'Finner ansiktene …';
+    try {
+      const a = await finnAnsikter(img);
+      if (foto !== img) return; // nytt bilde valgt i mellomtiden
+      window.ANSIKTER = a; // brukes av testene
+      if (a.length) {
+        autoUtsnitt = utsnittFraAnsikter(a);
+        if (!flyttet) { utsnitt = { ...autoUtsnitt }; klem(); tegn(); }
+        $('utsnittHint').textContent = `Fant ${a.length === 1 ? 'ett ansikt' : a.length + ' ansikter'} og la bildet etter dem. Dra eller zoom hvis noe er kuttet.`;
+      } else $('utsnittHint').textContent = 'Fant ingen ansikter. Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.';
+    } catch { if (foto === img) $('utsnittHint').textContent = 'Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.'; }
+  };
   img.onerror = () => melding('Fikk ikke åpnet bildet. Prøv et annet.', 'err');
   img.src = URL.createObjectURL(fil);
 });
+
+// Dra og knip i forhåndsvisningen
+const pekere = new Map();
+let knipStart = null;
+c.addEventListener('pointerdown', e => { if (!foto) return; c.setPointerCapture(e.pointerId); pekere.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pekere.size === 2) knipStart = { d: avstand(), z: utsnitt.z }; });
+c.addEventListener('pointermove', e => {
+  if (!foto || !pekere.has(e.pointerId)) return;
+  const forrige = pekere.get(e.pointerId); pekere.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pekere.size === 2 && knipStart) { settZoom(knipStart.z * avstand() / knipStart.d); return; }
+  if (pekere.size !== 1) return;
+  const { s } = kilde(), skjerm = W / c.getBoundingClientRect().width;
+  utsnitt.cx -= (e.clientX - forrige.x) * skjerm / s / foto.naturalWidth;
+  utsnitt.cy -= (e.clientY - forrige.y) * skjerm / s / foto.naturalHeight;
+  klem(); flyttet = true; tegn();
+});
+['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, e => { pekere.delete(e.pointerId); if (pekere.size < 2) knipStart = null; }));
+function avstand() { const [a, b] = [...pekere.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
+function settZoom(z) { utsnitt.z = Math.min(3, Math.max(1, z)); $('zoom').value = utsnitt.z; klem(); flyttet = true; tegn(); }
+$('zoom').addEventListener('input', e => settZoom(+e.target.value));
+$('auto').addEventListener('click', () => { if (!foto) return; utsnitt = { ...(autoUtsnitt || standardUtsnitt()) }; $('zoom').value = 1; klem(); flyttet = false; tegn(); });
+
 ['navnV','navnH','igV','igH','dag','tid','niva','kode'].forEach(id => $(id).addEventListener('input', oppdater));
+['dag','tid','niva'].forEach(id => $(id).addEventListener('input', () => { if (likevel) { likevel = false; $('send').textContent = 'Legg ut'; melding(''); } }));
 
 function melding(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (k || ''); }
 
+// ---------- Dagens vinnerbaner fra Matchi ----------
+function settNiva(v) {
+  if (!v) return;
+  const sel = $('niva');
+  if (![...sel.options].some(o => o.value === v)) sel.insertBefore(new Option(v, v), sel.querySelector('option:last-child'));
+  sel.value = v;
+}
+function velgOkt(o, dag, knapp) {
+  $('dag').value = dag; $('tid').value = o.start; settNiva(o.niva);
+  document.querySelectorAll('#okterListe button').forEach(b => b.classList.toggle('valgt', b === knapp));
+  $('tid').dispatchEvent(new Event('input'));
+}
+function leggTil(hhmm, min) { const [h, m] = hhmm.split(':').map(Number), t = Math.min(h * 60 + m + min, 23 * 60 + 59); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
+async function hentDagens() {
+  try {
+    const r = await fetch(API + '?handling=dagens'); if (!r.ok) return;
+    const { dag, okter } = await r.json(); if (!okter?.length) return;
+    const liste = $('okterListe'); liste.textContent = '';
+    const naa = new Date(), klokka = `${String(naa.getHours()).padStart(2, '0')}:${String(naa.getMinutes()).padStart(2, '0')}`;
+    const nyDag = dag !== DAGER[naa.getDay()]; // etter midnatt: gårsdagens økter
+    let forvalgt = null;
+    for (const o of okter) {
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = `${o.start}${o.niva ? ' · ' + (o.niva === 'Alle' ? 'alle nivåer' : 'nivå ' + o.niva) : ''}`;
+      b.title = o.tittel; b.onclick = () => velgOkt(o, dag, b); liste.append(b);
+      // Forvalg: den siste økta som har startet (eller starter innen 30 min).
+      if (nyDag || o.start <= leggTil(klokka, 30)) forvalgt = [o, b];
+    }
+    $('okter').style.display = 'block';
+    if (forvalgt) velgOkt(forvalgt[0], dag, forvalgt[1]);
+  } catch {}
+}
+
+// ---------- Legg ut, angre ----------
 $('f').addEventListener('submit', async e => {
   e.preventDefault(); if ($('send').disabled) return;
   tegn();
-  $('send').disabled = true; melding('Legger ut …');
+  $('send').disabled = true; melding('Laster opp …');
   try { localStorage.setItem('vinnerKode', $('kode').value); } catch {}
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
   const fd = new FormData();
@@ -188,34 +347,106 @@ $('f').addEventListener('submit', async e => {
   fd.append('tid', $('tid').value);
   fd.append('niva', $('niva').value);
   fd.append('ig', handles().join(','));
+  if (likevel) fd.append('likevel', '1');
   fd.append('bilde', blob, 'vinner.jpg');
   try {
     const r = await fetch(API, { method: 'POST', body: fd });
     const j = await r.json().catch(() => ({}));
     if (r.status === 403) { melding('Feil ambassadørkode.', 'err'); $('send').disabled = false; return; }
+    if (r.status === 409 && j.duplikat) {
+      const timer = Math.round((Date.now() - new Date(j.tidspunkt)) / 36e5);
+      melding(`Det er allerede lagt ut en vinnerstory for ${$('dag').value.toLowerCase()} kl. ${$('tid').value}, nivå ${$('niva').value}${j.navn ? ` (${j.navn})` : ''}, for ${timer < 2 ? 'under 2 timer' : timer + ' timer'} siden. Er dette en annen vinnerbane, trykk «Legg ut likevel».`, 'err');
+      likevel = true; $('send').textContent = 'Legg ut likevel'; $('send').disabled = false; return;
+    }
     if (!r.ok) throw new Error(j.feil || r.status);
+    siste = { id: j.id, token: j.token, dueAt: new Date(j.dueAt).getTime(), planlagt: j.planlagt };
+    likevel = false; $('send').textContent = 'Legg ut';
     // Miniatyrbilde av det som ble lastet opp, så ambassadøren ser at det gikk.
     $('tommel').src = URL.createObjectURL(blob);
-    $('ferdigTittel').textContent = j.publisert ? 'Lagt ut ✓' : 'Lastet opp ✓';
-    $('ferdigTekst').textContent = j.publisert ? 'Storyen ligger på Interpadel Oslo om et par minutter.' : 'Mottatt. Storyen legges ut så snart som mulig.';
+    $('ferdig').classList.remove('angret'); $('angre').hidden = false; $('angre').disabled = false;
     $('f').style.display = 'none'; $('ferdig').style.display = 'flex'; melding('');
     window.scrollTo(0, 0);
-    $('toastBilde').src = $('tommel').src; $('toastTekst').textContent = j.publisert ? 'Lagt ut på Instagram ✓' : 'Lastet opp ✓';
+    $('toastBilde').src = $('tommel').src; $('toastTekst').textContent = 'Lastet opp ✓';
+    $('toastUnder').textContent = `Går ut på Instagram om ${j.angreMin || 2} min`;
     $('toast').classList.add('vis'); setTimeout(() => $('toast').classList.remove('vis'), 6000);
+    tellNed();
   } catch (err) {
     melding('Noe gikk galt (' + err.message + '). Prøv igjen om litt.', 'err'); $('send').disabled = false;
   }
 });
 
-$('nytt').addEventListener('click', () => {
-  foto = null; $('bilde').value = ''; $('prev').style.display = 'none';
-  $('fotoKnapp').classList.remove('valgt'); $('fotoTekst').textContent = 'Ta eller velg vinnerbilde'; $('fotoUnder').textContent = '';
-  $('toast').classList.remove('vis');
-  ['navnV','navnH','igV','igH'].forEach(id => $(id).value = '');
-  $('ferdig').style.display = 'none'; $('f').style.display = 'block'; klar();
+function tellNed() {
+  clearInterval(nedtelling);
+  const tikk = () => {
+    const igjen = Math.ceil((siste.dueAt - Date.now()) / 1000);
+    if (igjen > 0) {
+      $('ferdigTittel').textContent = 'Lastet opp ✓';
+      $('ferdigTekst').textContent = `Går ut på Instagram om ${Math.floor(igjen / 60)}:${String(igjen % 60).padStart(2, '0')}. Er noe feil, trykk «Angre».`;
+    } else {
+      clearInterval(nedtelling); $('angre').hidden = true;
+      $('ferdigTittel').textContent = siste.planlagt ? 'Lagt ut ✓' : 'Lastet opp ✓';
+      $('ferdigTekst').textContent = siste.planlagt ? 'Storyen ligger på Interpadel Oslo om et par minutter.' : 'Storyen legges ut så snart som mulig.';
+    }
+  };
+  tikk(); nedtelling = setInterval(tikk, 1000);
+}
+
+$('angre').addEventListener('click', async () => {
+  if (!siste) return;
+  $('angre').disabled = true; $('angre').textContent = 'Angrer …';
+  const fd = new FormData();
+  fd.append('kode', $('kode').value); fd.append('handling', 'angre'); fd.append('id', siste.id); fd.append('token', siste.token);
+  try {
+    const r = await fetch(API, { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.angret) {
+      clearInterval(nedtelling); $('angre').hidden = true; $('toast').classList.remove('vis');
+      $('ferdig').classList.add('angret');
+      $('ferdigTittel').textContent = 'Angret';
+      $('ferdigTekst').textContent = 'Storyen går ikke ut. Du kan rette opp og legge den ut på nytt.';
+      $('nytt').textContent = 'Rett opp og legg ut på nytt'; $('nytt').dataset.behold = '1';
+    } else if (j.forSent) {
+      clearInterval(nedtelling); $('angre').hidden = true;
+      $('ferdigTittel').textContent = 'Lagt ut ✓';
+      $('ferdigTekst').textContent = 'For sent å angre: storyen er allerede lagt ut. Si ifra til Christian hvis den må fjernes.';
+    } else throw new Error(j.feil || r.status);
+  } catch (err) {
+    $('angre').disabled = false;
+    $('ferdigTekst').textContent = `Fikk ikke angret (${err.message}). Prøv igjen med en gang.`;
+  }
+  $('angre').textContent = 'Angre';
 });
 
+$('nytt').addEventListener('click', () => {
+  clearInterval(nedtelling); $('toast').classList.remove('vis');
+  const behold = $('nytt').dataset.behold === '1';
+  $('nytt').textContent = 'Legg ut et nytt bilde'; delete $('nytt').dataset.behold;
+  if (!behold) {
+    // Nytt bilde: tøm bilde, navn og Instagram. Dag, tid, nivå og kode står.
+    foto = null; $('bilde').value = ''; $('prev').style.display = 'none';
+    $('fotoKnapp').classList.remove('valgt'); $('fotoTekst').textContent = 'Ta eller velg vinnerbilde'; $('fotoUnder').textContent = '';
+    ['navnV','navnH','igV','igH'].forEach(id => $(id).value = '');
+  }
+  $('ferdig').style.display = 'none'; $('f').style.display = 'block'; melding(''); oppdater();
+});
+
+// ---------- Hjemskjerm ----------
+const frittstaende = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+let installHendelse = null;
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installHendelse = e;
+  $('installerTekst').textContent = 'Legg siden på hjemskjermen, så finner du den raskt etter neste vinnerbane.';
+  $('installerKnapp').hidden = false; $('installer').style.display = 'block';
+});
+$('installerKnapp').addEventListener('click', async () => { if (!installHendelse) return; installHendelse.prompt(); await installHendelse.userChoice; $('installer').style.display = 'none'; });
+if (!frittstaende && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
+  $('installerTekst').textContent = 'Tips: Legg siden på hjemskjermen. Trykk på Del-knappen i Safari og velg «Legg til på Hjem-skjerm».';
+  $('installer').style.display = 'block';
+}
+
 (async () => {
+  hentDagens();
   logo = new Image(); logo.src = 'logo.svg';
   await Promise.all([new Promise(r => { logo.onload = r; logo.onerror = r; }),
     document.fonts.load('italic 900 100px Saira'), document.fonts.load('800 30px Saira'),
