@@ -164,8 +164,26 @@ function standardUtsnitt() {
   const iw = foto.naturalWidth, ih = foto.naturalHeight, s = Math.max(W / iw, PH / ih), vh = PH / s;
   return { z: 1, cx: 0.5, cy: ((ih - vh) * 0.3 + vh / 2) / ih };
 }
-function utsnittFraAnsikter(ansikter) {
-  // Legg ansiktene midt på tvers og i øvre del av bildeflaten (over teksten), med plass til kroppene under.
+function hovedgruppe(ansikter) {
+  // Velg spillerne foran, ikke ansikter på plakater i bakgrunnen: del ansiktene i grupper av like store
+  // ansikter som står nær hverandre, og velg gruppa med flest ansikter (deretter størst og nærmest midten).
+  const iw = foto.naturalWidth, grupper = [];
+  const naer = (a, b) => {
+    const st = Math.max(a.h, b.h) / Math.min(a.h, b.h), bredde = (a.w + b.w) / 2;
+    return st < 1.7 && Math.abs((a.x + a.w / 2) - (b.x + b.w / 2)) < 3.2 * bredde && Math.abs((a.y + a.h / 2) - (b.y + b.h / 2)) < 1.2 * Math.max(a.h, b.h);
+  };
+  for (const a of ansikter) {
+    const treff = grupper.filter(g => g.some(b => naer(a, b)));
+    const ny = [a, ...treff.flat()];
+    for (const g of treff) grupper.splice(grupper.indexOf(g), 1);
+    grupper.push(ny);
+  }
+  const poeng = g => g.length * 1e9 + g.reduce((s, a) => s + a.w * a.h, 0) - Math.abs(g.reduce((s, a) => s + a.x + a.w / 2, 0) / g.length - iw / 2);
+  return grupper.sort((a, b) => poeng(b) - poeng(a))[0];
+}
+function utsnittFraAnsikter(alle) {
+  // Legg spillernes ansikter midt på tvers og i øvre del av bildeflaten (over teksten), med plass til kroppene under.
+  const ansikter = hovedgruppe(alle); window.ANSIKTER_VALGT = ansikter;
   const iw = foto.naturalWidth, ih = foto.naturalHeight;
   const x0 = Math.min(...ansikter.map(a => a.x)), x1 = Math.max(...ansikter.map(a => a.x + a.w));
   const y0 = Math.min(...ansikter.map(a => a.y)), y1 = Math.max(...ansikter.map(a => a.y + a.h));
@@ -268,7 +286,8 @@ $('bilde').addEventListener('change', e => {
       if (a.length) {
         autoUtsnitt = utsnittFraAnsikter(a);
         if (!flyttet) { utsnitt = { ...autoUtsnitt }; klem(); tegn(); }
-        $('utsnittHint').textContent = `Fant ${a.length === 1 ? 'ett ansikt' : a.length + ' ansikter'} og la bildet etter dem. Dra eller zoom hvis noe er kuttet.`;
+        const n = window.ANSIKTER_VALGT.length;
+        $('utsnittHint').textContent = `La bildet etter ${n === 1 ? 'ansiktet' : 'de ' + n + ' ansiktene'} foran${a.length > n ? ' (bakgrunnen er oversett)' : ''}. Dra eller zoom hvis noe er kuttet.`;
       } else $('utsnittHint').textContent = 'Fant ingen ansikter. Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.';
     } catch { if (foto === img) $('utsnittHint').textContent = 'Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.'; }
   };
