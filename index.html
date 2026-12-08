@@ -31,6 +31,11 @@ button:disabled{opacity:.45}
 .msg{margin-top:16px;font-weight:700;min-height:1.4em}
 .msg.ok{color:var(--lime)}.msg.err{color:#ff8a7a}
 .hint{color:var(--dim);font-size:13px;margin-top:6px}
+.ferdig{display:none;margin-top:18px;background:var(--card);border:2px solid var(--lime);border-radius:16px;padding:16px;gap:16px;align-items:center}
+.ferdig img{width:96px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;flex:none}
+.ferdig b{display:block;color:var(--lime);font-size:20px;font-weight:800;text-transform:uppercase;margin-bottom:4px}
+.ferdig p{color:var(--dim);font-weight:600;font-size:15px}
+.ferdig button{margin-top:12px;font-size:15px;padding:10px;background:transparent;color:var(--lime);border:2px solid var(--lime)}
 </style>
 </head>
 <body>
@@ -66,6 +71,10 @@ button:disabled{opacity:.45}
     <button id="send" type="submit" disabled>Legg ut</button>
     <div class="msg" id="msg" role="status"></div>
   </form>
+  <div class="ferdig" id="ferdig" role="status">
+    <img id="tommel" alt="Bildet som ble lastet opp">
+    <div><b id="ferdigTittel">Lastet opp ✓</b><p id="ferdigTekst"></p><button type="button" id="nytt">Legg ut et nytt bilde</button></div>
+  </div>
 </main>
 <script>
 const API = 'https://rgianictjkrvdxmdkuru.supabase.co/functions/v1/vinner';
@@ -176,10 +185,22 @@ $('f').addEventListener('submit', async e => {
     const j = await r.json().catch(() => ({}));
     if (r.status === 403) { melding('Feil ambassadørkode.', 'err'); $('send').disabled = false; return; }
     if (!r.ok) throw new Error(j.feil || r.status);
-    melding(j.publisert ? 'Lagt ut! Storyen ligger på Interpadel Oslo om et par minutter.' : 'Mottatt! Storyen legges ut så snart som mulig.', 'ok');
+    // Miniatyrbilde av det som ble lastet opp, så ambassadøren ser at det gikk.
+    $('tommel').src = URL.createObjectURL(blob);
+    $('ferdigTittel').textContent = j.publisert ? 'Lagt ut ✓' : 'Lastet opp ✓';
+    $('ferdigTekst').textContent = j.publisert ? 'Storyen ligger på Interpadel Oslo om et par minutter.' : 'Mottatt. Storyen legges ut så snart som mulig.';
+    $('f').style.display = 'none'; $('ferdig').style.display = 'flex'; melding('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) {
     melding('Noe gikk galt (' + err.message + '). Prøv igjen om litt.', 'err'); $('send').disabled = false;
   }
+});
+
+$('nytt').addEventListener('click', () => {
+  foto = null; $('bilde').value = ''; $('prev').style.display = 'none';
+  $('fotoKnapp').firstChild.textContent = 'Ta eller velg vinnerbilde';
+  ['navnV','navnH','igV','igH'].forEach(id => $(id).value = '');
+  $('ferdig').style.display = 'none'; $('f').style.display = 'block'; klar();
 });
 
 (async () => {
