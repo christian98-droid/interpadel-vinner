@@ -124,7 +124,8 @@ let foto = null, logo = null, likevel = false, siste = null, nedtelling = null, 
 // Utsnitt: z = zoom (1 = fyller flaten), cx/cy = midten av utsnittet i bildet (0–1).
 let utsnitt = { z: 1, cx: 0.5, cy: 0.5 }, autoUtsnitt = null;
 const DAGER = ['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'];
-$('dag').value = DAGER[new Date().getDay()];
+// Før kl. 04 gjelder det som regel gårsdagens vinnerbane.
+$('dag').value = DAGER[new Date(Date.now() - 4 * 36e5).getDay()];
 try { $('kode').value = localStorage.getItem('vinnerKode') || ''; } catch {}
 
 function spaced(text, x, y, spacing, align) {
@@ -319,7 +320,7 @@ async function hentDagens() {
     const { dag, okter } = await r.json(); if (!okter?.length) return;
     const liste = $('okterListe'); liste.textContent = '';
     const naa = new Date(), klokka = `${String(naa.getHours()).padStart(2, '0')}:${String(naa.getMinutes()).padStart(2, '0')}`;
-    const nyDag = dag !== DAGER[naa.getDay()]; // etter midnatt: gårsdagens økter
+    const nyDag = dag !== DAGER[naa.getDay()]; // etter midnatt: gårsdagens økter (alle har startet)
     let forvalgt = null;
     for (const o of okter) {
       const b = document.createElement('button'); b.type = 'button';
