@@ -24,6 +24,14 @@ input:focus,select:focus{outline:none;border-color:var(--lime)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .foto{display:flex;align-items:center;justify-content:center;gap:10px;border:2px dashed rgba(194,255,0,.6);border-radius:14px;padding:22px;font-weight:800;color:var(--lime);text-transform:uppercase;letter-spacing:.06em;cursor:pointer;text-align:center}
 .foto input{display:none}
+.foto.valgt{border-style:solid;justify-content:flex-start;text-align:left;padding:12px}
+.foto .mini{display:none;width:54px;aspect-ratio:9/16;object-fit:cover;border-radius:8px;flex:none}
+.foto.valgt .mini{display:block}
+.foto small{display:block;color:var(--dim);font-size:13px;text-transform:none;letter-spacing:0;font-weight:600}
+.toast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);z-index:9;display:none;align-items:center;gap:12px;background:var(--lime);color:#111;border-radius:14px;padding:10px 14px;font-weight:800;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:520px;margin:0 auto}
+.toast img{width:40px;aspect-ratio:9/16;object-fit:cover;border-radius:6px}
+.toast.vis{display:flex;animation:inn .35s ease-out}
+@keyframes inn{from{transform:translateY(-120%)}to{transform:none}}
 .prev{margin-top:22px;display:none}
 .prev canvas{width:100%;border-radius:14px;display:block;border:2px solid var(--line)}
 button{width:100%;margin-top:22px;font:inherit;font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.04em;background:var(--lime);color:#111;border:0;border-radius:12px;padding:15px}
@@ -39,13 +47,14 @@ button:disabled{opacity:.45}
 </style>
 </head>
 <body>
+<div class="toast" id="toast" role="status"><img id="toastBilde" alt=""><span id="toastTekst">Lagt ut ✓</span></div>
 <main>
   <div class="top"><img src="logo.svg" alt="Interpadel"><span class="pill">Vinnerbane</span></div>
   <h1>Legg ut vinnerne</h1>
   <p class="lead">Bildet blir en story på Interpadel Oslo med en gang du trykker «Legg ut».</p>
 
   <form id="f" autocomplete="off">
-    <label class="foto" id="fotoKnapp">Ta eller velg vinnerbilde<input type="file" id="bilde" accept="image/*"></label>
+    <label class="foto" id="fotoKnapp"><img class="mini" id="fotoMini" alt=""><span><span id="fotoTekst">Ta eller velg vinnerbilde</span><small id="fotoUnder"></small></span><input type="file" id="bilde" accept="image/*"></label>
     <p class="hint" style="margin-top:16px">Navn og Instagram er valgfritt. Skriv navnene slik spillerne står på bildet, eller hopp over.</p>
     <div class="row">
       <div><label for="navnV">Til venstre</label><input id="navnV" maxlength="18" placeholder="Valgfritt"></div>
@@ -158,7 +167,7 @@ function oppdater() { if (foto) tegn(); klar(); }
 $('bilde').addEventListener('change', e => {
   const fil = e.target.files[0]; if (!fil) return;
   const img = new Image();
-  img.onload = () => { foto = img; $('prev').style.display = 'block'; $('fotoKnapp').firstChild.textContent = 'Bytt bilde'; oppdater(); };
+  img.onload = () => { foto = img; $('prev').style.display = 'block'; $('fotoMini').src = img.src; $('fotoKnapp').classList.add('valgt'); $('fotoTekst').textContent = 'Bilde valgt ✓'; $('fotoUnder').textContent = 'Trykk for å bytte'; oppdater(); };
   img.onerror = () => melding('Fikk ikke åpnet bildet. Prøv et annet.', 'err');
   img.src = URL.createObjectURL(fil);
 });
@@ -190,7 +199,9 @@ $('f').addEventListener('submit', async e => {
     $('ferdigTittel').textContent = j.publisert ? 'Lagt ut ✓' : 'Lastet opp ✓';
     $('ferdigTekst').textContent = j.publisert ? 'Storyen ligger på Interpadel Oslo om et par minutter.' : 'Mottatt. Storyen legges ut så snart som mulig.';
     $('f').style.display = 'none'; $('ferdig').style.display = 'flex'; melding('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
+    $('toastBilde').src = $('tommel').src; $('toastTekst').textContent = j.publisert ? 'Lagt ut på Instagram ✓' : 'Lastet opp ✓';
+    $('toast').classList.add('vis'); setTimeout(() => $('toast').classList.remove('vis'), 6000);
   } catch (err) {
     melding('Noe gikk galt (' + err.message + '). Prøv igjen om litt.', 'err'); $('send').disabled = false;
   }
@@ -198,7 +209,8 @@ $('f').addEventListener('submit', async e => {
 
 $('nytt').addEventListener('click', () => {
   foto = null; $('bilde').value = ''; $('prev').style.display = 'none';
-  $('fotoKnapp').firstChild.textContent = 'Ta eller velg vinnerbilde';
+  $('fotoKnapp').classList.remove('valgt'); $('fotoTekst').textContent = 'Ta eller velg vinnerbilde'; $('fotoUnder').textContent = '';
+  $('toast').classList.remove('vis');
   ['navnV','navnH','igV','igH'].forEach(id => $(id).value = '');
   $('ferdig').style.display = 'none'; $('f').style.display = 'block'; klar();
 });
