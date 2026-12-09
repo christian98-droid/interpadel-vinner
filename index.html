@@ -277,13 +277,21 @@ function autoOppsett() {
   const g = bilde.gruppe;
   if (!g?.length) return 'ramme';
   const bredde = Math.max(...g.map(a => a.x + a.w)) - Math.min(...g.map(a => a.x)) + 2 * (g.reduce((s, a) => s + a.w, 0) / g.length);
-  const synlig = W * bilde.h / PH;
-  return bredde <= synlig * 0.8 ? 'fylt' : 'ramme';
+  const synlig = W * bilde.h / fyltH();
+  if (bredde > synlig * 0.8) return 'ramme';
+  // Får vi ikke føttene over teksten i fylt oppsett, blir det ramme, så hele spillerne vises.
+  const vist = { ...utsnitt }; oppsett = 'fylt'; utsnitt = utsnittFraAnsikter(); klem();
+  const k = kilde(), hS = g.reduce((s, a) => s + a.h, 0) / g.length, y0 = Math.min(...g.map(a => a.y));
+  const bunn = Math.min(bilde.h, y0 + 9.8 * hS), fotY = (bunn - k.sy) * k.s;
+  utsnitt = vist;
+  return fotY <= tekstTopp() - 20 ? 'fylt' : 'ramme';
 }
 function tekstTopp() { return tekstBlokk(true); }
+// I fylt oppsett slutter bildet litt under toppen av teksten, så ingen står bak teksten.
+function fyltH() { return Math.min(PH, tekstTopp() + 120); }
 function flate() {
   // Rektangelet på storyen der bildet vises.
-  if (oppsett === 'fylt') return { x: 0, y: 0, w: W, h: PH };
+  if (oppsett === 'fylt') return { x: 0, y: 0, w: W, h: fyltH() };
   const bunn = tekstTopp() - 56, maksH = bunn - BILDE_TOPP, maksW = SONE.x1 - SONE.x0, r = bilde.w / bilde.h;
   let w = maksW, h = w / r; if (h > maksH) { h = maksH; w = h * r; }
   return { x: (W - w) / 2, y: BILDE_TOPP + (maksH - h) / 2, w, h };
@@ -303,7 +311,7 @@ function klem() {
   utsnitt.cx = (sx + vw / 2) / bilde.w; utsnitt.cy = (sy + vh / 2) / bilde.h;
 }
 function standardUtsnitt() {
-  const s = Math.max(W / bilde.w, PH / bilde.h), vh = PH / s;
+  const fh = fyltH(), s = Math.max(W / bilde.w, fh / bilde.h), vh = fh / s;
   return oppsett === 'ramme' ? { z: 1, cx: 0.5, cy: 0.5 } : { z: 1, cx: 0.5, cy: ((bilde.h - vh) * 0.3 + vh / 2) / bilde.h };
 }
 function hovedgruppe(ansikter) {
@@ -329,8 +337,13 @@ function utsnittFraAnsikter() {
   if (oppsett === 'ramme' || !g?.length) return standardUtsnitt();
   const x0 = Math.min(...g.map(a => a.x)), x1 = Math.max(...g.map(a => a.x + a.w));
   const y0 = Math.min(...g.map(a => a.y)), y1 = Math.max(...g.map(a => a.y + a.h));
-  const s = Math.max(W / bilde.w, PH / bilde.h), vh = PH / s;
-  return { z: 1, cx: (x0 + x1) / 2 / bilde.w, cy: ((y0 + y1) / 2 - 0.34 * vh + vh / 2) / bilde.h };
+  // Hele kroppen: fra toppen av ansiktsboksen til føttene er ca. 10 ansiktshøyder. Føttene skal stå rett over teksten, ansiktene under logoen.
+  const hS = g.reduce((s, a) => s + a.h, 0) / g.length;
+  const topp = Math.max(0, y0 - 0.6 * hS), bunn = Math.min(bilde.h, y0 + 9.8 * hS);
+  const fh = fyltH(), s = Math.max(W / bilde.w, fh / bilde.h), vh = fh / s, T = tekstTopp();
+  let sy = bunn - (T - 50) / s;                 // føttene rett over teksten
+  sy = Math.min(sy, topp - 380 / s);            // men ansiktene aldri opp i logoen
+  return { z: 1, cx: (x0 + x1) / 2 / bilde.w, cy: (sy + vh / 2) / bilde.h };
 }
 function settOppsett(nytt, av) {
   oppsett = nytt; oppsettValgtAv = av;
@@ -392,16 +405,16 @@ function tekstBlokk(baremål) {
 
 function vignett(k) {
   // Lett mørkere rundt vinnerne, så folk som går forbi og blanke refleksjoner i glasset trekker mindre oppmerksomhet.
-  const g = bilde.gruppe; let mx = W / 2, my = PH * 0.42, r = W * 0.55;
+  const g = bilde.gruppe; let mx = W / 2, my = k.f.h * 0.42, r = W * 0.55;
   if (g?.length) {
     const x0 = Math.min(...g.map(a => a.x)), x1 = Math.max(...g.map(a => a.x + a.w)), y0 = Math.min(...g.map(a => a.y));
     const hS = g.reduce((s, a) => s + a.h, 0) / g.length;
-    mx = ((x0 + x1) / 2 - k.sx) * W / k.vw; my = (y0 + hS * 2.5 - k.sy) * PH / k.vh;
+    mx = ((x0 + x1) / 2 - k.sx) * W / k.vw; my = (y0 + hS * 2.5 - k.sy) * k.f.h / k.vh;
     r = Math.max(W * 0.42, ((x1 - x0) / 2 + hS * 1.5) * W / k.vw);
   }
   const rg = ctx.createRadialGradient(mx, my, r * 0.75, mx, my, r * 2.1);
   rg.addColorStop(0, 'rgba(29,24,41,0)'); rg.addColorStop(1, 'rgba(29,24,41,.55)');
-  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, PH);
+  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, k.f.h);
 }
 function tegn() {
   bokser = [];
@@ -421,7 +434,7 @@ function tegn() {
       ctx.drawImage(bilde.kilde, k.sx, k.sy, k.vw, k.vh, f.x, f.y, f.w, f.h); ctx.restore();
       ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(f.x, f.y, f.w, f.h, 28); ctx.stroke();
     } else {
-      ctx.drawImage(bilde.kilde, k.sx, k.sy, k.vw, k.vh, 0, 0, W, PH);
+      ctx.drawImage(bilde.kilde, k.sx, k.sy, k.vw, k.vh, 0, 0, W, f.h);
       vignett(k);
     }
   }
@@ -431,10 +444,11 @@ function tegn() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, 480);
   const T = tekstTopp();
   if (oppsett === 'fylt' || !bilde) {
-    g = ctx.createLinearGradient(0, T - 420, 0, Math.min(PH, T + 160));
+    const fb = fyltH(); // bildet slutter litt under teksttoppen; kort overgang, så beina ikke blir mørklagt
+    g = ctx.createLinearGradient(0, T - 200, 0, fb);
     g.addColorStop(0, 'rgba(29,24,41,0)'); g.addColorStop(1, '#1D1829');
-    ctx.fillStyle = g; ctx.fillRect(0, T - 420, W, Math.min(PH, T + 160) - (T - 420));
-    ctx.fillStyle = '#1D1829'; ctx.fillRect(0, Math.min(PH, T + 160) - 1, W, H);
+    ctx.fillStyle = g; ctx.fillRect(0, T - 200, W, fb - (T - 200));
+    ctx.fillStyle = '#1D1829'; ctx.fillRect(0, fb - 1, W, H);
   }
   // Logo og «Vinnerbane»-lapp, innenfor toppsonen
   if (logo) { const lh = 280 * 168 / 1273; ctx.drawImage(logo, 80, TOPP_Y + 32 - lh / 2, 280, lh); boks(80, TOPP_Y + 32 - lh / 2, 280, lh, 'logo'); }
@@ -446,7 +460,11 @@ function tegn() {
 }
 
 function klar() { $('send').disabled = !(bilde && $('dag').value && $('tid').value && $('niva').value && $('kode').value); }
-function oppdater() { if (bilde) tegn(); klar(); }
+function oppdater() {
+  // Teksthøyden endrer seg med navnene; har ingen flyttet bildet selv, legges utsnittet på nytt.
+  if (bilde && !flyttet) { utsnitt = utsnittFraAnsikter(); klem(); }
+  if (bilde) tegn(); klar();
+}
 
 // ---------- Ansiktsgjenkjenning (kjører på mobilen, bildet sendes ingen steder) ----------
 let faceapi = null;
