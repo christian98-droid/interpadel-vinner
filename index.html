@@ -165,12 +165,12 @@ function handles() {
 function navn() { return [$('navnV').value.trim(), $('navnH').value.trim()].filter(Boolean).join(' & '); }
 
 // ---------- Oppsett (trygge soner for story 1080 x 1920) ----------
-// Instagram dekker ca. 270 px øverst og ca. 380 px nederst (svarfeltet), og kan kutte 65 px på sidene.
-// Logo, lapper og tekst holdes derfor innenfor x 65–1015 og y 269–1536.
-const SONE = { x0: 65, x1: 1015, y0: 269, y1: 1536 };
-const TOPP_Y = 300;          // logo og «Vinnerbane»-lapp
-const TEKST_BUNN = 1500;     // nederste kant av tekstblokka
-const BILDE_TOPP = 400;      // øverste kant for bildet i ramme-oppsett
+// Instagram dekker ca. 150 px øverst (profil, fremdriftslinje) og ca. 190 px nederst (svarfeltet).
+// Logo, lapper og tekst holdes innenfor x 60–1020 og y 150–1730, resten fylles av bildet.
+const SONE = { x0: 60, x1: 1020, y0: 150, y1: 1730 }; // Instagram dekker ca. 150 px øverst og 190 px nederst (Christian 9.12: fyll skjermen)
+const TOPP_Y = 175;          // logo og «Vinnerbane»-lapp
+const TEKST_BUNN = 1700;     // nederste kant av tekstblokka
+const BILDE_TOPP = 280;      // øverste kant for bildet i ramme-oppsett
 let bokser = [];             // alt som tegnes av tekst/logo (brukes av testene)
 function boks(x, y, w, h, hva) { bokser.push({ x, y, w, h, hva }); }
 
@@ -288,7 +288,7 @@ function autoOppsett() {
 }
 function tekstTopp() { return tekstBlokk(true); }
 // I fylt oppsett slutter bildet litt under toppen av teksten, så ingen står bak teksten.
-function fyltH() { return Math.min(PH, tekstTopp() + 120); }
+function fyltH() { return Math.min(H, tekstTopp() + 120); }
 function flate() {
   // Rektangelet på storyen der bildet vises.
   if (oppsett === 'fylt') return { x: 0, y: 0, w: W, h: fyltH() };
@@ -342,7 +342,7 @@ function utsnittFraAnsikter() {
   const topp = Math.max(0, y0 - 0.6 * hS), bunn = Math.min(bilde.h, y0 + 9.8 * hS);
   const fh = fyltH(), s = Math.max(W / bilde.w, fh / bilde.h), vh = fh / s, T = tekstTopp();
   let sy = bunn - (T - 50) / s;                 // føttene rett over teksten
-  sy = Math.min(sy, topp - 380 / s);            // men ansiktene aldri opp i logoen
+  sy = Math.min(sy, topp - 270 / s);            // men ansiktene aldri opp i logoen
   return { z: 1, cx: (x0 + x1) / 2 / bilde.w, cy: (sy + vh / 2) / bilde.h };
 }
 function settOppsett(nytt, av) {
