@@ -102,7 +102,7 @@ button:disabled{opacity:.45}
     <p class="hint">Koden huskes på denne mobilen.</p>
 
     <div class="prev" id="prev"><label>Slik blir storyen</label><canvas id="c" width="1080" height="1920"></canvas>
-      <div class="verktoy"><input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="Zoom"><button type="button" id="auto">Automatisk</button></div>
+      <div class="verktoy"><input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="Zoom"><button type="button" id="auto">Automatisk</button><button type="button" id="byttOppsett">Vis hele bildet</button></div>
       <p class="hint" id="utsnittHint">Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.</p></div>
     <button id="send" type="submit" disabled>Legg ut</button>
     <div class="msg" id="msg" role="status"></div>
@@ -120,7 +120,7 @@ const API = 'https://rgianictjkrvdxmdkuru.supabase.co/functions/v1/vinner';
 const $ = id => document.getElementById(id);
 const c = $('c'), ctx = c.getContext('2d');
 const W = 1080, H = 1920, PH = 1560;
-let foto = null, logo = null, likevel = false, siste = null, nedtelling = null, flyttet = false;
+let logo = null, likevel = false, siste = null, nedtelling = null, flyttet = false;
 // Utsnitt: z = zoom (1 = fyller flaten), cx/cy = midten av utsnittet i bildet (0–1).
 let utsnitt = { z: 1, cx: 0.5, cy: 0.5 }, autoUtsnitt = null;
 const DAGER = ['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'];
@@ -145,29 +145,148 @@ function handles() {
 }
 function navn() { return [$('navnV').value.trim(), $('navnH').value.trim()].filter(Boolean).join(' & '); }
 
+// ---------- Oppsett (trygge soner for story 1080 x 1920) ----------
+// Instagram dekker ca. 270 px øverst og ca. 380 px nederst (svarfeltet), og kan kutte 65 px på sidene.
+// Logo, lapper og tekst holdes derfor innenfor x 65–1015 og y 269–1536.
+const SONE = { x0: 65, x1: 1015, y0: 269, y1: 1536 };
+const TOPP_Y = 300;          // logo og «Vinnerbane»-lapp
+const TEKST_BUNN = 1500;     // nederste kant av tekstblokka
+const BILDE_TOPP = 400;      // øverste kant for bildet i ramme-oppsett
+let bokser = [];             // alt som tegnes av tekst/logo (brukes av testene)
+function boks(x, y, w, h, hva) { bokser.push({ x, y, w, h, hva }); }
+
+// ---------- Bildet: redigering ----------
+// bilde = { raa, kilde (redigert lerret), w, h, ansikter, gruppe, params }
+let bilde = null;
+const MAKS_SIDE = 2000;
+function tilLerret(img, maks) {
+  const sk = Math.min(1, maks / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round((img.naturalWidth || img.width) * sk); cv.height = Math.round((img.naturalHeight || img.height) * sk);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv;
+}
+const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function persentil(hist, n, p) { let s = 0; const mål = n * p; for (let i = 0; i < 256; i++) { s += hist[i]; if (s >= mål) return i; } return 255; }
+
+function analyser(raa, ansikter) {
+  // Måler bildet på en liten kopi: hvitbalanse fra nøytrale flater, nivåer og eksponering (helst fra ansiktene).
+  const sk = Math.min(1, 480 / Math.max(raa.width, raa.height));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(raa.width * sk)); cv.height = Math.max(1, Math.round(raa.height * sk));
+  const cx = cv.getContext('2d'); cx.drawImage(raa, 0, 0, cv.width, cv.height);
+  const d = cx.getImageData(0, 0, cv.width, cv.height).data;
+  // 1) Hvitbalanse: snitt av nesten grå, middels lyse piksler (vegger, tak, hvite klær). Mangler de, grå verden svakt.
+  let nr = 0, ng = 0, nb = 0, nn = 0, ar = 0, ag = 0, ab = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = lum(r, g, b);
+    ar += r; ag += g; ab += b;
+    if (l > 55 && l < 235 && mx > 0 && (mx - mn) / mx < 0.2) { nr += r; ng += g; nb += b; nn++; }
+  }
+  const n = d.length / 4;
+  let kr, kg, kb, styrke;
+  if (nn > n * 0.03) { kr = nr / nn; kg = ng / nn; kb = nb / nn; styrke = 0.8; } else { kr = ar / n; kg = ag / n; kb = ab / n; styrke = 0.35; }
+  const grå = (kr + kg + kb) / 3, klem = v => Math.min(1.25, Math.max(0.8, v));
+  const gain = [klem(1 + (grå / kr - 1) * styrke), klem(1 + (grå / kg - 1) * styrke), klem(1 + (grå / kb - 1) * styrke)];
+  // 2) Nivåer etter hvitbalanse (halvveis, så det ikke blir hardt).
+  const hist = new Array(256).fill(0);
+  for (let i = 0; i < d.length; i += 4) hist[Math.min(255, Math.round(lum(d[i] * gain[0], d[i + 1] * gain[1], d[i + 2] * gain[2])))]++;
+  const svart = persentil(hist, n, 0.005) * 0.6, hvit = 255 - (255 - persentil(hist, n, 0.997)) * 0.6;
+  // 3) Eksponering: ansiktene skal ha samme lysstyrke i alle stories. Uten ansikter: midten av bildet.
+  const ref = [];
+  const sone = ansikter?.length ? ansikter.map(a => ({ x: a.x * sk, y: a.y * sk, w: a.w * sk, h: a.h * sk }))
+    : [{ x: cv.width * 0.25, y: cv.height * 0.2, w: cv.width * 0.5, h: cv.height * 0.6 }];
+  for (const s of sone) for (let y = Math.max(0, s.y + s.h * 0.2 | 0); y < Math.min(cv.height, s.y + s.h * 0.85); y++) for (let x = Math.max(0, s.x + s.w * 0.2 | 0); x < Math.min(cv.width, s.x + s.w * 0.8); x++) {
+    const i = (y * cv.width + x) * 4; ref.push(lum(d[i] * gain[0], d[i + 1] * gain[1], d[i + 2] * gain[2]));
+  }
+  ref.sort((a, b) => a - b);
+  const median = ref.length ? ref[ref.length >> 1] : 128;
+  const norm = v => Math.min(1, Math.max(0.02, (v - svart) / (hvit - svart)));
+  const mål = ansikter?.length ? 0.6 : 0.47;   // ansikter litt lysere enn bildet ellers
+  // Svært mørke bilder: løft eksponeringen lineært (maks ca. 1,5 blendertrinn) før kurven, så gamma ikke må ta alt.
+  const m = norm(median);
+  let eks = 1;
+  if (Math.log(mål) / Math.log(m) < 0.6) eks = Math.min(3, Math.pow(mål, 1 / 0.6) / m);
+  const gamma = Math.min(1.6, Math.max(0.42, Math.log(mål) / Math.log(Math.min(0.95, myk(m * eks)))));
+  return { gain, svart, hvit, gamma, eks, ansiktMedian: median };
+}
+
+// Myk takgrense: verdier over 0,8 presses mykt mot 1 i stedet for å klippes hardt.
+function myk(x) { return x <= 0.8 ? x : 0.8 + 0.2 * (1 - Math.exp(-(x - 0.8) / 0.2)); }
+function lagLut(p) {
+  // Én oppslagstabell per kanal: hvitbalanse → nivåer → eksponering → felles kurve (litt kontrast, dempede lys).
+  const lut = [new Uint8ClampedArray(256), new Uint8ClampedArray(256), new Uint8ClampedArray(256)];
+  for (let k = 0; k < 3; k++) for (let v = 0; v < 256; v++) {
+    let x = (v * p.gain[k] - p.svart) / (p.hvit - p.svart);
+    x = Math.max(0, x); x = (p.eks || 1) > 1 ? myk(x * p.eks) : Math.min(1, x);
+    x = Math.pow(x, p.gamma);
+    const s = x * x * (3 - 2 * x); x = x + (s - x) * 0.22;           // mild S-kurve
+    if (x > 0.82) x = 0.82 + (x - 0.82) * 0.65;                       // demp taklys og blanke flater
+    lut[k][v] = Math.round(x * 255);
+  }
+  return lut;
+}
+function rediger(raa, p) {
+  const ut = document.createElement('canvas'); ut.width = raa.width; ut.height = raa.height;
+  const cx = ut.getContext('2d'); cx.drawImage(raa, 0, 0);
+  const id = cx.getImageData(0, 0, ut.width, ut.height), d = id.data, lut = lagLut(p);
+  const T = [29, 24, 41]; // Interpadel-lilla (#1D1829) i de dypeste skyggene binder bildene sammen
+  for (let i = 0; i < d.length; i += 4) {
+    let r = lut[0][d[i]], g = lut[1][d[i + 1]], b = lut[2][d[i + 2]];
+    const l = lum(r, g, b), mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    // Litt mer farge der det er lite (vibrance), men ikke på allerede sterke farger og hud.
+    const sat = mx ? (mx - mn) / mx : 0, løft = 0.14 * (1 - sat);
+    r = l + (r - l) * (1 + løft); g = l + (g - l) * (1 + løft); b = l + (b - l) * (1 + løft);
+    const sk = Math.pow(1 - l / 255, 3) * 0.35;
+    d[i] = r + (T[0] - r) * sk; d[i + 1] = g + (T[1] - g) * sk; d[i + 2] = b + (T[2] - b) * sk;
+  }
+  cx.putImageData(id, 0, 0);
+  return ut;
+}
+
+// ---------- Oppsett: fylt flate eller ramme ----------
+let oppsett = 'fylt', oppsettValgtAv = 'auto';
+function bildeType() { const r = bilde.w / bilde.h; return r <= 0.85 ? 'stående' : r > 1.6 ? 'panorama' : 'liggende'; }
+function autoOppsett() {
+  const t = bildeType();
+  if (t === 'stående') return 'fylt';
+  if (t === 'panorama') return 'ramme';
+  // Liggende: fyll flaten bare hvis spillerne står så tett at alle kommer med; ellers ramme, så ingen kuttes.
+  const g = bilde.gruppe;
+  if (!g?.length) return 'ramme';
+  const bredde = Math.max(...g.map(a => a.x + a.w)) - Math.min(...g.map(a => a.x)) + 2 * (g.reduce((s, a) => s + a.w, 0) / g.length);
+  const synlig = W * bilde.h / PH;
+  return bredde <= synlig * 0.8 ? 'fylt' : 'ramme';
+}
+function tekstTopp() { return tekstBlokk(true); }
+function flate() {
+  // Rektangelet på storyen der bildet vises.
+  if (oppsett === 'fylt') return { x: 0, y: 0, w: W, h: PH };
+  const bunn = tekstTopp() - 56, maksH = bunn - BILDE_TOPP, maksW = SONE.x1 - SONE.x0, r = bilde.w / bilde.h;
+  let w = maksW, h = w / r; if (h > maksH) { h = maksH; w = h * r; }
+  return { x: (W - w) / 2, y: BILDE_TOPP + (maksH - h) / 2, w, h };
+}
+
 // ---------- Utsnitt ----------
 function kilde() {
-  // Rektangelet i originalbildet som vises i bildeflaten (W x PH).
-  const iw = foto.naturalWidth, ih = foto.naturalHeight;
-  const s = Math.max(W / iw, PH / ih) * utsnitt.z, vw = W / s, vh = PH / s;
+  // Rektangelet i bildet som vises i flaten.
+  const f = flate(), iw = bilde.w, ih = bilde.h;
+  const s = Math.max(f.w / iw, f.h / ih) * utsnitt.z, vw = f.w / s, vh = f.h / s;
   const sx = Math.min(Math.max(utsnitt.cx * iw - vw / 2, 0), iw - vw);
   const sy = Math.min(Math.max(utsnitt.cy * ih - vh / 2, 0), ih - vh);
-  return { sx, sy, vw, vh, s };
+  return { sx, sy, vw, vh, s, f };
 }
 function klem() {
-  // Hold midtpunktet innenfor bildet, så det aldri blir tomme kanter.
-  const { sx, sy, vw, vh } = kilde(), iw = foto.naturalWidth, ih = foto.naturalHeight;
-  utsnitt.cx = (sx + vw / 2) / iw; utsnitt.cy = (sy + vh / 2) / ih;
+  const { sx, sy, vw, vh } = kilde();
+  utsnitt.cx = (sx + vw / 2) / bilde.w; utsnitt.cy = (sy + vh / 2) / bilde.h;
 }
 function standardUtsnitt() {
-  // Som før: midten på tvers, litt over midten på høyden.
-  const iw = foto.naturalWidth, ih = foto.naturalHeight, s = Math.max(W / iw, PH / ih), vh = PH / s;
-  return { z: 1, cx: 0.5, cy: ((ih - vh) * 0.3 + vh / 2) / ih };
+  const s = Math.max(W / bilde.w, PH / bilde.h), vh = PH / s;
+  return oppsett === 'ramme' ? { z: 1, cx: 0.5, cy: 0.5 } : { z: 1, cx: 0.5, cy: ((bilde.h - vh) * 0.3 + vh / 2) / bilde.h };
 }
 function hovedgruppe(ansikter) {
   // Velg spillerne foran, ikke ansikter på plakater i bakgrunnen: del ansiktene i grupper av like store
   // ansikter som står nær hverandre, og velg gruppa med flest ansikter (deretter størst og nærmest midten).
-  const iw = foto.naturalWidth, grupper = [];
+  const iw = bilde.w, grupper = [];
   const naer = (a, b) => {
     const st = Math.max(a.h, b.h) / Math.min(a.h, b.h), bredde = (a.w + b.w) / 2;
     return st < 1.7 && Math.abs((a.x + a.w / 2) - (b.x + b.w / 2)) < 3.2 * bredde && Math.abs((a.y + a.h / 2) - (b.y + b.h / 2)) < 1.2 * Math.max(a.h, b.h);
@@ -181,64 +300,116 @@ function hovedgruppe(ansikter) {
   const poeng = g => g.length * 1e9 + g.reduce((s, a) => s + a.w * a.h, 0) - Math.abs(g.reduce((s, a) => s + a.x + a.w / 2, 0) / g.length - iw / 2);
   return grupper.sort((a, b) => poeng(b) - poeng(a))[0];
 }
-function utsnittFraAnsikter(alle) {
-  // Legg spillernes ansikter midt på tvers og i øvre del av bildeflaten (over teksten), med plass til kroppene under.
-  const ansikter = hovedgruppe(alle); window.ANSIKTER_VALGT = ansikter;
-  const iw = foto.naturalWidth, ih = foto.naturalHeight;
-  const x0 = Math.min(...ansikter.map(a => a.x)), x1 = Math.max(...ansikter.map(a => a.x + a.w));
-  const y0 = Math.min(...ansikter.map(a => a.y)), y1 = Math.max(...ansikter.map(a => a.y + a.h));
-  const s = Math.max(W / iw, PH / ih), vh = PH / s;
-  return { z: 1, cx: (x0 + x1) / 2 / iw, cy: ((y0 + y1) / 2 - 0.36 * vh + vh / 2) / ih };
+function utsnittFraAnsikter() {
+  // Fylt: ansiktene midt på tvers og i øvre del av flaten, med plass til kroppene under. Ramme: hele bildet.
+  const g = bilde.gruppe;
+  if (oppsett === 'ramme' || !g?.length) return standardUtsnitt();
+  const x0 = Math.min(...g.map(a => a.x)), x1 = Math.max(...g.map(a => a.x + a.w));
+  const y0 = Math.min(...g.map(a => a.y)), y1 = Math.max(...g.map(a => a.y + a.h));
+  const s = Math.max(W / bilde.w, PH / bilde.h), vh = PH / s;
+  return { z: 1, cx: (x0 + x1) / 2 / bilde.w, cy: ((y0 + y1) / 2 - 0.34 * vh + vh / 2) / bilde.h };
+}
+function settOppsett(nytt, av) {
+  oppsett = nytt; oppsettValgtAv = av;
+  utsnitt = utsnittFraAnsikter(); $('zoom').value = 1; klem(); flyttet = false;
+  $('byttOppsett').textContent = oppsett === 'fylt' ? 'Vis hele bildet' : 'Fyll hele storyen';
+  tegn();
 }
 
-function tegn() {
-  ctx.fillStyle = '#1D1829'; ctx.fillRect(0, 0, W, H);
-  if (foto) { const k = kilde(); ctx.drawImage(foto, k.sx, k.sy, k.vw, k.vh, 0, 0, W, PH); }
-  let g = ctx.createLinearGradient(0, 0, 0, 420);
-  g.addColorStop(0, 'rgba(29,24,41,.9)'); g.addColorStop(1, 'rgba(29,24,41,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 420);
-  g = ctx.createLinearGradient(0, 1060, 0, 1560);
-  g.addColorStop(0, 'rgba(29,24,41,0)'); g.addColorStop(0.92, '#1D1829');
-  ctx.fillStyle = g; ctx.fillRect(0, 1060, W, 500);
-  ctx.fillStyle = '#1D1829'; ctx.fillRect(0, 1559, W, H - 1559);
-  if (logo) ctx.drawImage(logo, 80, 200, 280, 280 * 168 / 1273);
-  // Lapp «Vinnerbane» oppe til høyre
-  ctx.font = '800 30px Saira'; ctx.textBaseline = 'middle';
-  const pw = [...'VINNERBANE'].reduce((s, ch) => s + ctx.measureText(ch).width + 3, -3) + 56;
-  ctx.fillStyle = '#C2FF00'; rr(W - 80 - pw, 200, pw, 64, 32);
-  ctx.fillStyle = '#111'; spaced('VINNERBANE', W - 80 - 28, 233, 3, 'right');
+// ---------- Tegning ----------
+function tekstBlokk(baremål) {
+  // Tegner (eller måler) tekstblokka nedenfra, så bunnen alltid står på TEKST_BUNN uansett innhold.
+  // Navnet så stort som mulig på én linje; blir det for smått, to linjer (ett navn per linje).
+  const navnTekst = (navn() || 'Til vinnerne!').toUpperCase(), bredMaks = (SONE.x1 - 4) - 76;
+  const passer = (linjer, f) => { ctx.font = `italic 900 ${f}px Saira`; return linjer.every(l => ctx.measureText(l).width <= bredMaks); };
+  let linjer = [navnTekst], fs = 140;
+  while (!passer(linjer, fs) && fs > 92) fs -= 4;
+  if (!passer(linjer, fs) && navnTekst.includes(' & ')) { const [a, b] = navnTekst.split(' & '); linjer = [a + ' &', b]; fs = 120; }
+  while (!passer(linjer, fs) && fs > 40) fs -= 4;
+  ctx.font = `italic 900 ${fs}px Saira`;
+  const hs = handles().filter(Boolean), niva = $('niva').value;
+  const hoyde = 36 + 18 + 62 + fs * 0.98 * linjer.length + 30 + (hs.length ? 56 : 0) + 62;
+  const T = TEKST_BUNN - hoyde;
+  if (baremål) return T;
   // Dag og tid
   const dag = $('dag').value.toUpperCase(), tid = $('tid').value || '';
-  ctx.fillStyle = '#C2FF00'; ctx.fillRect(80, 1218, 48, 4);
-  ctx.font = '700 36px Saira'; spaced(`${dag} · ${tid}`, 146, 1220, 5);
+  ctx.textBaseline = 'middle'; ctx.fillStyle = '#C2FF00'; ctx.fillRect(80, T + 16, 48, 4);
+  ctx.font = '700 36px Saira'; const dw = spaced(`${dag} · ${tid}`, 146, T + 18, 5); boks(80, T, 66 + dw, 36, 'dag');
+  // Gratulerer + navn
   ctx.textBaseline = 'alphabetic';
-  ctx.font = 'italic 900 76px Saira'; ctx.fillStyle = 'rgba(255,255,255,.85)';
-  ctx.fillText('GRATULERER', 80, 1322);
-  // Navn er valgfritt: uten navn blir det bare «Gratulerer til vinnerne!», ingen plassholder.
-  const navnTekst = (navn() || 'Til vinnerne!').toUpperCase();
-  let fs = 140; ctx.font = `italic 900 ${fs}px Saira`;
-  while (ctx.measureText(navnTekst).width > 920 && fs > 64) { fs -= 4; ctx.font = `italic 900 ${fs}px Saira`; }
-  ctx.fillStyle = '#fff'; ctx.fillText(navnTekst, 76, 1322 + fs * 0.98);
-  const niva = $('niva').value;
-  let y = 1322 + fs * 0.98 + 44;
-  const hs = handles().filter(Boolean);
+  let y = T + 36 + 18 + 56;
+  ctx.font = 'italic 900 76px Saira'; ctx.fillStyle = 'rgba(255,255,255,.88)';
+  ctx.fillText('GRATULERER', 80, y); boks(80, y - 56, ctx.measureText('GRATULERER').width, 62, 'gratulerer');
+  ctx.font = `italic 900 ${fs}px Saira`; ctx.fillStyle = '#fff';
+  for (const l of linjer) { y += fs * 0.98; ctx.fillText(l, 76, y); boks(76, y - fs * 0.74, ctx.measureText(l).width, fs * 0.74, 'navn'); }
+  y += 30;
   if (hs.length) {
-    ctx.font = '700 34px Saira'; ctx.fillStyle = 'rgba(255,255,255,.8)';
-    ctx.fillText(hs.map(h => '@' + h).join('  '), 80, y + 22); y += 64;
+    const t = hs.map(h => '@' + h).join('   ');
+    let hf = 34; ctx.font = `700 ${hf}px Saira`;
+    while (ctx.measureText(t).width > SONE.x1 - 80 && hf > 22) { hf -= 2; ctx.font = `700 ${hf}px Saira`; }
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(t, 80, y + 30); boks(80, y + 4, ctx.measureText(t).width, 32, 'instagram');
+    y += 56;
   }
+  // Nivå-lapp og «Blir det deg neste gang?» på samme linje
+  let x = 80;
   if (niva) {
     const t = niva === 'Alle' ? 'ALLE NIVÅER' : `NIVÅ ${niva}`;
     ctx.font = '800 30px Saira';
     const tw = [...t].reduce((s, ch) => s + ctx.measureText(ch).width + 2, -2) + 46;
-    ctx.fillStyle = '#C2FF00'; rr(80, y, tw, 62, 10);
-    ctx.fillStyle = '#111'; ctx.textBaseline = 'middle'; spaced(t, 103, y + 32, 2);
+    ctx.fillStyle = '#C2FF00'; rr(x, y, tw, 62, 10);
+    ctx.fillStyle = '#111'; ctx.textBaseline = 'middle'; spaced(t, x + 23, y + 32, 2); boks(x, y, tw, 62, 'nivå');
+    x += tw + 24;
   }
-  ctx.textBaseline = 'alphabetic'; ctx.font = '600 34px Saira'; ctx.fillStyle = 'rgba(255,255,255,.7)';
-  ctx.fillText('Blir det deg neste gang?', 80, H - 170);
+  ctx.textBaseline = 'middle'; ctx.font = '600 32px Saira'; ctx.fillStyle = 'rgba(255,255,255,.75)';
+  const sp = 'Blir det deg neste gang?', sw = ctx.measureText(sp).width;
+  if (x + sw > SONE.x1) { x = 80; y += 70; }
+  ctx.fillText(sp, x, y + 32); boks(x, y + 14, sw, 36, 'spørsmål');
+  ctx.textBaseline = 'alphabetic';
 }
 
-function klar() { $('send').disabled = !(foto && $('dag').value && $('tid').value && $('niva').value && $('kode').value); }
-function oppdater() { if (foto) tegn(); klar(); }
+function tegn() {
+  bokser = [];
+  ctx.fillStyle = '#1D1829'; ctx.fillRect(0, 0, W, H);
+  if (bilde) {
+    const k = kilde(), f = k.f;
+    if (oppsett === 'ramme') {
+      // Bakgrunn: samme bilde, sterkt uskarpt og mørklagt, så storyen fyller skjermen uten tomme felt.
+      const liten = document.createElement('canvas'); liten.width = 27; liten.height = 48;
+      const lc = liten.getContext('2d'), s0 = Math.max(27 / bilde.w, 48 / bilde.h);
+      lc.drawImage(bilde.kilde, (27 - bilde.w * s0) / 2, (48 - bilde.h * s0) / 2, bilde.w * s0, bilde.h * s0);
+      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(liten, 0, 0, W, H);
+      ctx.fillStyle = 'rgba(29,24,41,.72)'; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 18;
+      ctx.fillStyle = '#1D1829'; ctx.beginPath(); ctx.roundRect(f.x, f.y, f.w, f.h, 28); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.roundRect(f.x, f.y, f.w, f.h, 28); ctx.clip();
+      ctx.drawImage(bilde.kilde, k.sx, k.sy, k.vw, k.vh, f.x, f.y, f.w, f.h); ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(f.x, f.y, f.w, f.h, 28); ctx.stroke();
+    } else {
+      ctx.drawImage(bilde.kilde, k.sx, k.sy, k.vw, k.vh, 0, 0, W, PH);
+    }
+  }
+  // Mørke overganger: toppen (lesbar logo) og nederst (lesbar tekst). Like i alle stories.
+  let g = ctx.createLinearGradient(0, 0, 0, 560);
+  g.addColorStop(0, 'rgba(29,24,41,.92)'); g.addColorStop(1, 'rgba(29,24,41,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 560);
+  const T = tekstTopp();
+  if (oppsett === 'fylt' || !bilde) {
+    g = ctx.createLinearGradient(0, T - 420, 0, Math.min(PH, T + 160));
+    g.addColorStop(0, 'rgba(29,24,41,0)'); g.addColorStop(1, '#1D1829');
+    ctx.fillStyle = g; ctx.fillRect(0, T - 420, W, Math.min(PH, T + 160) - (T - 420));
+    ctx.fillStyle = '#1D1829'; ctx.fillRect(0, Math.min(PH, T + 160) - 1, W, H);
+  }
+  // Logo og «Vinnerbane»-lapp, innenfor toppsonen
+  if (logo) { const lh = 280 * 168 / 1273; ctx.drawImage(logo, 80, TOPP_Y + 32 - lh / 2, 280, lh); boks(80, TOPP_Y + 32 - lh / 2, 280, lh, 'logo'); }
+  ctx.font = '800 30px Saira'; ctx.textBaseline = 'middle';
+  const pw = [...'VINNERBANE'].reduce((s, ch) => s + ctx.measureText(ch).width + 3, -3) + 56;
+  ctx.fillStyle = '#C2FF00'; rr(W - 80 - pw, TOPP_Y, pw, 64, 32);
+  ctx.fillStyle = '#111'; spaced('VINNERBANE', W - 80 - 28, TOPP_Y + 33, 3, 'right'); boks(W - 80 - pw, TOPP_Y, pw, 64, 'lapp');
+  tekstBlokk(false);
+}
+
+function klar() { $('send').disabled = !(bilde && $('dag').value && $('tid').value && $('niva').value && $('kode').value); }
+function oppdater() { if (bilde) tegn(); klar(); }
 
 // ---------- Ansiktsgjenkjenning (kjører på mobilen, bildet sendes ingen steder) ----------
 let faceapi = null;
@@ -249,13 +420,13 @@ async function lastAnsikt() {
   }
   return faceapi;
 }
-async function finnAnsikter(img) {
+async function finnAnsikter(raa) {
+  // raa er et lerret (maks MAKS_SIDE). Fliser med overlapp, så små ansikter langt unna også blir funnet.
   const fa = await lastAnsikt();
-  // Fliser med overlapp, så små ansikter langt unna også blir funnet. Bildet skaleres ned først for fart.
-  const skala = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-  const iw = img.naturalWidth * skala, ih = img.naturalHeight * skala;
+  const skala = Math.min(1, 1600 / Math.max(raa.width, raa.height));
+  const iw = raa.width * skala, ih = raa.height * skala;
   const lite = document.createElement('canvas'); lite.width = iw; lite.height = ih;
-  lite.getContext('2d').drawImage(img, 0, 0, iw, ih);
+  lite.getContext('2d').drawImage(raa, 0, 0, iw, ih);
   const side = Math.min(iw, ih) / 2, steg = side / 2, N = 416;
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d');
   const funn = [];
@@ -270,50 +441,67 @@ async function finnAnsikter(img) {
   return ut;
 }
 
+function hintTekst() {
+  const t = { stående: 'Stående bilde', liggende: 'Liggende bilde', panorama: 'Panoramabilde' }[bildeType()];
+  const g = bilde.gruppe, a = bilde.ansikter || [];
+  let s = `${t}: lys og farge er justert automatisk.`;
+  if (g?.length) s += ` Lagt etter ${g.length === 1 ? 'ansiktet' : 'de ' + g.length + ' ansiktene'} foran${a.length > g.length ? ' (bakgrunnen er oversett)' : ''}.`;
+  return s + ' Dra eller zoom hvis noe er kuttet.';
+}
+
 $('bilde').addEventListener('change', e => {
   const fil = e.target.files[0]; if (!fil) return;
   const img = new Image();
   flyttet = false;
   img.onload = async () => {
-    foto = img; utsnitt = standardUtsnitt(); autoUtsnitt = null; $('zoom').value = 1;
+    const t0 = performance.now();
+    const raa = tilLerret(img, MAKS_SIDE);
+    const p = analyser(raa, null);
+    const nytt = { raa, w: raa.width, h: raa.height, params: p, kilde: rediger(raa, p), ansikter: null, gruppe: null };
+    window.REDIGERT_MS = performance.now() - t0;
+    bilde = nytt; oppsettValgtAv = 'auto'; oppsett = autoOppsett(); utsnitt = standardUtsnitt(); $('zoom').value = 1; klem();
+    $('byttOppsett').textContent = oppsett === 'fylt' ? 'Vis hele bildet' : 'Fyll hele storyen';
     $('prev').style.display = 'block'; $('fotoMini').src = img.src; $('fotoKnapp').classList.add('valgt');
     $('fotoTekst').textContent = 'Bilde valgt ✓'; $('fotoUnder').textContent = 'Trykk for å bytte'; oppdater();
-    $('utsnittHint').textContent = 'Finner ansiktene …';
+    $('utsnittHint').textContent = 'Justerer lys og finner ansiktene …';
     try {
-      const a = await finnAnsikter(img);
-      if (foto !== img) return; // nytt bilde valgt i mellomtiden
-      window.ANSIKTER = a; // brukes av testene
-      if (a.length) {
-        autoUtsnitt = utsnittFraAnsikter(a);
-        if (!flyttet) { utsnitt = { ...autoUtsnitt }; klem(); tegn(); }
-        const n = window.ANSIKTER_VALGT.length;
-        $('utsnittHint').textContent = `La bildet etter ${n === 1 ? 'ansiktet' : 'de ' + n + ' ansiktene'} foran${a.length > n ? ' (bakgrunnen er oversett)' : ''}. Dra eller zoom hvis noe er kuttet.`;
-      } else $('utsnittHint').textContent = 'Fant ingen ansikter. Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.';
-    } catch { if (foto === img) $('utsnittHint').textContent = 'Dra i bildet for å flytte det, knip eller bruk glidebryteren for å zoome.'; }
+      const a = await finnAnsikter(nytt.kilde); // på det lysjusterte bildet: finner ansikter også i mørke bilder
+      if (bilde !== nytt) return; // nytt bilde valgt i mellomtiden
+      nytt.ansikter = a; nytt.gruppe = a.length ? hovedgruppe(a) : null;
+      window.ANSIKTER = a; window.ANSIKTER_VALGT = nytt.gruppe || [];
+      if (nytt.gruppe) { nytt.params = analyser(raa, nytt.gruppe); nytt.kilde = rediger(raa, nytt.params); }
+      if (oppsettValgtAv === 'auto') oppsett = autoOppsett();
+      if (!flyttet) { utsnitt = utsnittFraAnsikter(); klem(); }
+      $('byttOppsett').textContent = oppsett === 'fylt' ? 'Vis hele bildet' : 'Fyll hele storyen';
+      tegn();
+    } catch { window.ANSIKTER = []; window.ANSIKTER_VALGT = []; }
+    if (bilde === nytt) { $('utsnittHint').textContent = hintTekst(); window.KLAR = true; }
   };
   img.onerror = () => melding('Fikk ikke åpnet bildet. Prøv et annet.', 'err');
+  window.KLAR = false;
   img.src = URL.createObjectURL(fil);
 });
 
 // Dra og knip i forhåndsvisningen
 const pekere = new Map();
 let knipStart = null;
-c.addEventListener('pointerdown', e => { if (!foto) return; c.setPointerCapture(e.pointerId); pekere.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pekere.size === 2) knipStart = { d: avstand(), z: utsnitt.z }; });
+c.addEventListener('pointerdown', e => { if (!bilde) return; c.setPointerCapture(e.pointerId); pekere.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pekere.size === 2) knipStart = { d: avstand(), z: utsnitt.z }; });
 c.addEventListener('pointermove', e => {
-  if (!foto || !pekere.has(e.pointerId)) return;
+  if (!bilde || !pekere.has(e.pointerId)) return;
   const forrige = pekere.get(e.pointerId); pekere.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pekere.size === 2 && knipStart) { settZoom(knipStart.z * avstand() / knipStart.d); return; }
   if (pekere.size !== 1) return;
   const { s } = kilde(), skjerm = W / c.getBoundingClientRect().width;
-  utsnitt.cx -= (e.clientX - forrige.x) * skjerm / s / foto.naturalWidth;
-  utsnitt.cy -= (e.clientY - forrige.y) * skjerm / s / foto.naturalHeight;
+  utsnitt.cx -= (e.clientX - forrige.x) * skjerm / s / bilde.w;
+  utsnitt.cy -= (e.clientY - forrige.y) * skjerm / s / bilde.h;
   klem(); flyttet = true; tegn();
 });
 ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, e => { pekere.delete(e.pointerId); if (pekere.size < 2) knipStart = null; }));
 function avstand() { const [a, b] = [...pekere.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; }
-function settZoom(z) { utsnitt.z = Math.min(3, Math.max(1, z)); $('zoom').value = utsnitt.z; klem(); flyttet = true; tegn(); }
+function settZoom(z) { if (!bilde) return; utsnitt.z = Math.min(3, Math.max(1, z)); $('zoom').value = utsnitt.z; klem(); flyttet = true; tegn(); }
 $('zoom').addEventListener('input', e => settZoom(+e.target.value));
-$('auto').addEventListener('click', () => { if (!foto) return; utsnitt = { ...(autoUtsnitt || standardUtsnitt()) }; $('zoom').value = 1; klem(); flyttet = false; tegn(); });
+$('auto').addEventListener('click', () => { if (!bilde) return; settOppsett(autoOppsett(), 'auto'); });
+$('byttOppsett').addEventListener('click', () => { if (!bilde) return; settOppsett(oppsett === 'fylt' ? 'ramme' : 'fylt', 'hånd'); });
 
 ['navnV','navnH','igV','igH','dag','tid','niva','kode'].forEach(id => $(id).addEventListener('input', oppdater));
 ['dag','tid','niva'].forEach(id => $(id).addEventListener('input', () => { if (likevel) { likevel = false; $('send').textContent = 'Legg ut'; melding(''); } }));
@@ -443,7 +631,7 @@ $('nytt').addEventListener('click', () => {
   $('nytt').textContent = 'Legg ut et nytt bilde'; delete $('nytt').dataset.behold;
   if (!behold) {
     // Nytt bilde: tøm bilde, navn og Instagram. Dag, tid, nivå og kode står.
-    foto = null; $('bilde').value = ''; $('prev').style.display = 'none';
+    bilde = null; $('bilde').value = ''; $('prev').style.display = 'none';
     $('fotoKnapp').classList.remove('valgt'); $('fotoTekst').textContent = 'Ta eller velg vinnerbilde'; $('fotoUnder').textContent = '';
     ['navnV','navnH','igV','igH'].forEach(id => $(id).value = '');
   }
